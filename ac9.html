@@ -10,13 +10,13 @@
   <header class="site-header">
     <div class="site-header-inner">
       <div class="logo"><span class="logo-mark">V<span>D</span></span><div><strong>Pokémon <em>VisualDex</em></strong><small>INTERACTIVE VISUAL ANALYTICS</small></div></div>
-      <nav><a href="index.html">⌂ VisualDex 首頁</a><a class="active" href="ac9.html">AC9 戰術分析</a><a href="index.html#modules">所有模組</a><a href="README_AC9_v4.md">操作與限制</a><button id="ac9-music-toggle" class="ac9-music-btn" type="button" aria-pressed="false">♫ 播放 BGM</button></nav>
+      <nav><a href="index.html">⌂ VisualDex 首頁</a><a class="active" href="ac9.html">AC9 戰術分析</a><a href="index.html#modules">所有模組</a><a href="README_AC9_v5.md">操作與限制</a><button id="ac9-music-toggle" class="ac9-music-btn" type="button" aria-pressed="false">♫ 播放 BGM</button></nav>
     </div>
   </header>
   <main class="page">
     <section class="hero">
       <div><p class="eyebrow">AC9 · GEN 8 / SWORD & SHIELD · OFFLINE</p><h1>多情境攜帶物<br><span>戰術決策與風險分析</span></h1><p>透過攻擊傷害、速度門檻、預期存活與非支配解分析，探索道具選擇的真正取捨。</p></div>
-      <div class="hero-brief"><div class="hero-brief-top"><span class="pulse-dot"></span> 完整資料驅動原型 v4.0</div><strong>先看證據，再選道具。</strong><p>選擇寶可夢與對手，改變血量、能力投資和回合數。圖表會同步更新。</p><div class="hero-tags"><span>WHAT-IF</span><span>PARETO</span><span>RISK / REWARD</span></div></div>
+      <div class="hero-brief"><div class="hero-brief-top"><span class="pulse-dot"></span> 完整資料驅動原型 v5.0</div><strong>先看證據，再選道具。</strong><p>選擇寶可夢與對手，勾選最多 4 種攜帶物，再改變血量、能力投資和回合數。圖表會同步更新。</p><div class="hero-tags"><span>WHAT-IF</span><span>PARETO</span><span>RISK / REWARD</span></div></div>
     </section>
     <div class="notice"><span>ⓘ</span><div><strong>教學用模型，不等同完整遊戲判定。</strong>寶可夢、招式及屬性來自你本機 PokéAPI 資料，以《劍／盾》學習招式資料過濾。傷害仍採簡化 16 檔估算，未實作特性、天氣、暴擊、特殊招式與完整回合事件；不能視為正式對戰結果。</div></div>
     <p id="data-status" class="data-status" role="status">正在載入 AC9 資料…</p><p id="ac9-music-hint" class="data-status demo" hidden>瀏覽器阻擋有聲自動播放。<button type="button" id="ac9-music-unlock">點一下播放 BGM</button></p>
@@ -41,8 +41,12 @@
         </article>
         <article class="control-card item-control">
           <div class="control-card-head"><span class="step">C</span><h3>攜帶物比較</h3><span class="hint">HELD ITEMS</span></div>
-          <div class="filterline" role="group" aria-label="攜帶物分類"><button class="tab selected" type="button" data-filter="all">全部</button><button class="tab" type="button" data-filter="damage">輸出</button><button class="tab" type="button" data-filter="speed">速度</button><button class="tab" type="button" data-filter="survival">生存</button></div>
-          <div id="item-options" class="item-options" role="radiogroup" aria-label="選擇主要分析道具"></div>
+          <label for="item-search">搜尋可比較的道具（名稱／英文／效果）</label>
+          <input type="search" id="item-search" placeholder="例如：生命寶珠、Choice Scarf、火" autocomplete="off">
+          <div class="item-selection-heading"><strong id="item-count">已勾選 3 / 4 種</strong><button type="button" id="clear-items" class="clear-item-btn">只保留目前道具</button></div>
+          <div id="item-selected" class="item-selected" aria-label="已選道具"></div>
+          <div class="filterline" role="group" aria-label="攜帶物分類"><button class="tab selected" type="button" data-filter="all">全部</button><button class="tab" type="button" data-filter="damage">輸出</button><button class="tab" type="button" data-filter="speed">速度</button><button class="tab" type="button" data-filter="survival">生存</button><button class="tab" type="button" data-filter="type">屬性加成</button></div>
+          <div id="item-options" class="item-options" role="group" aria-label="勾選需要比較的道具"></div><p class="item-help" id="item-help">最多勾選 4 種。勾選後按「設為主要」可查看該道具的指標與解釋。</p>
           <p id="item-detail" class="item-detail" aria-live="polite"></p>
         </article>
       </div>
@@ -55,18 +59,18 @@
     </section>
     <div class="section-heading"><div><span class="kicker">02 / INVESTIGATE</span><h2>多視圖連動探索</h2></div><span class="muted">所有圖表隨上方情境更新</span></div>
     <section class="chart-grid">
-      <article class="chart-panel"><div class="chart-head"><div><span class="panel-index">VIEW 01</span><h3>各道具傷害範圍</h3></div><span class="mini-tag">DAMAGE</span></div><p class="chart-explain">同一隻寶可夢、同一招式及對手；色條為 85%～100% 估計傷害區間。點選列可切換主要道具。</p><div id="damage-chart" class="chart-container" aria-label="道具傷害區間比較圖"></div></article>
-      <article class="chart-panel"><div class="chart-head"><div><span class="panel-index">VIEW 02</span><h3>跨情境道具效益熱力圖</h3></div><span class="mini-tag">SCENARIOS</span></div><p class="chart-explain">六種代表性對手（含目前選定對手）的單次攻擊預估擊倒率（含基礎命中），用來比較道具對不同對手是否有效。點格子切換情境。</p><div id="heatmap-chart" class="chart-container" aria-label="不同對手道具效益熱力圖"></div></article>
-      <article class="chart-panel"><div class="chart-head"><div><span class="panel-index">VIEW 03</span><h3>回合風險與剩餘 HP</h3></div><span class="mini-tag">SURVIVAL</span></div><p class="chart-explain">目前道具 vs 不攜帶：每回合固定使用已選招式、雙方假設命中，顯示預估 HP 走勢；已倒下則維持零。</p><div id="hp-chart" class="chart-container" aria-label="回合 HP 變化折線圖"></div></article>
-      <article class="chart-panel"><div class="chart-head"><div><span class="panel-index">VIEW 04</span><h3>Pareto 非支配解探索</h3></div><span class="mini-tag">TRADE-OFF</span></div><p class="chart-explain">每點一種道具：橫軸為跨六種對手情境的先手比例，縱軸為平均攻擊傷害／敵方最大 HP（上限 100%）；圓大小表現被敵方首擊後的平均剩餘 HP。</p><div id="pareto-chart" class="chart-container" aria-label="道具 Pareto 散點圖"></div></article>
+      <article class="chart-panel"><div class="chart-head"><div><span class="panel-index">VIEW 01</span><h3>各道具傷害範圍</h3></div><span class="mini-tag">DAMAGE</span></div><p class="chart-explain">同一隻寶可夢、同一招式及對手；色條為 85%～100% 估計傷害區間。點選列可設為主要道具。僅顯示勾選的道具。</p><div id="damage-chart" class="chart-container" aria-label="道具傷害區間比較圖"></div></article>
+      <article class="chart-panel"><div class="chart-head"><div><span class="panel-index">VIEW 02</span><h3>跨情境道具效益熱力圖</h3></div><span class="mini-tag">SCENARIOS</span></div><p class="chart-explain">六種代表性對手（含目前選定對手）的單次攻擊預估擊倒率（含基礎命中），用來比較道具對不同對手是否有效。點格子切換情境與主要道具。僅比較勾選的道具。</p><div id="heatmap-chart" class="chart-container" aria-label="不同對手道具效益熱力圖"></div></article>
+      <article class="chart-panel"><div class="chart-head"><div><span class="panel-index">VIEW 03</span><h3>回合風險與剩餘 HP</h3></div><span class="mini-tag">SURVIVAL</span></div><p class="chart-explain">已勾選道具的 HP 曲線：每回合固定使用已選招式、雙方假設命中，顯示預估 HP 走勢；已倒下則維持零。</p><div id="hp-chart" class="chart-container" aria-label="回合 HP 變化折線圖"></div></article>
+      <article class="chart-panel"><div class="chart-head"><div><span class="panel-index">VIEW 04</span><h3>Pareto 非支配解探索</h3></div><span class="mini-tag">TRADE-OFF</span></div><p class="chart-explain">僅針對勾選道具判定非支配解；每點一種道具：橫軸為跨六種對手情境的先手比例，縱軸為平均攻擊傷害／敵方最大 HP（上限 100%）；圓大小表現被敵方首擊後的平均剩餘 HP。</p><div id="pareto-chart" class="chart-container" aria-label="道具 Pareto 散點圖"></div></article>
     </section>
     <section class="lower-grid">
       <article class="chart-panel"><div class="chart-head"><div><span class="panel-index">03 / DECISION</span><h3>目前道具的優缺點</h3></div></div><div id="insight" class="insight"></div></article>
-      <article class="chart-panel"><div class="chart-head"><div><span class="panel-index">03 / DECISION</span><h3>可比較的候選道具</h3></div></div><div id="comparison" class="comparison"></div></article>
+      <article class="chart-panel"><div class="chart-head"><div><span class="panel-index">03 / DECISION</span><h3>已勾選道具的比較表</h3></div></div><div id="comparison" class="comparison"></div></article>
     </section>
     <section class="limitations"><h3>分析假設與資料來源</h3><p>此版以 <strong>Pokémon Sword / Shield（Gen 8）</strong> 為範圍，從已下載 PokéAPI 快照建立所有可找到劍盾學習招式紀錄的寶可夢／型態選單，不代表所有圖鑑物種都能在劍盾中使用。招式採經驗性篩選，未完整檢查招式、特性、形態與實戰合法性。第九世代專有物種不會錯套第八世代規則。完整遊戲傷害流程涉及額外取整、暴擊、天氣、特性、場地及特殊招式。本版僅為簡化近似，非完整對戰引擎。</p><p>道具來源：<a href="https://github.com/smogon/pokemon-showdown/blob/master/data/items.ts">Pokémon Showdown Items</a>；種族值與招式可參考 <a href="https://pokeapi.co/docs/v2">PokéAPI</a>；完整計算器請參考 <a href="https://github.com/smogon/damage-calc">Smogon Damage Calc</a>。這些連結僅供查閱，<strong>程式執行不需要連線</strong>。</p></section>
   </main>
-  <footer>Pokémon VisualDex · AC9 prototype · noncommercial course project <span>資料與圖表可延伸，無任何 GitHub 推送</span></footer>
+  <footer>Pokémon VisualDex · AC9 v5 multi-select · noncommercial course project <span>資料與圖表可延伸，無任何 GitHub 推送</span></footer>
   <script src="vendor/d3.v3.min.js"></script>
   <script src="data/demo/ac9-demo.js"></script>
   <script src="data/generated/ac9-data.js"></script>

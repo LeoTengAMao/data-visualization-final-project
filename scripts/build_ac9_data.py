@@ -64,6 +64,11 @@ def build(source):
     type_name = {as_int(r['id']): r['identifier'].capitalize() for r in rows(tables,'types')
                  if r['identifier'] != 'unknown' and r['identifier'] != 'shadow'}
 
+    # Eviolite eligibility: a species has a forward evolution in Gen8.
+    evolving_species = {as_int(r['evolves_from_species_id']) for r in species.values()
+                        if as_int(r['evolves_from_species_id']) > 0 and
+                           as_int(r.get('generation_id'),99) <= 8}
+
     pokemon = {as_int(r['id']):r for r in rows(tables,'pokemon')
                if as_int(species.get(as_int(r['species_id']), {}).get('generation_id'),99) <= 8}
 
@@ -141,7 +146,7 @@ def build(source):
         local_name=base_name if is_default else f"{base_name} ({p['identifier']})"
         team.append({'id':pid,'speciesId':species_id,'name':local_name,'en':p['identifier'],
                      'types':[t for _,t in sorted(types[pid])],
-                     'stats':[stats[i] for i in range(1,7)],
+                     'stats':[stats[i] for i in range(1,7)],'canEvolve':species_id in evolving_species,
                      'moves':[moves[m]['id'] for m in chosen],
                      'enemyMove':moves[chosen[0]]['id'],
                      'abilities':sorted(set(n for n in ability_map.get(pid,[]) if n))})
@@ -159,13 +164,23 @@ def build(source):
             efficacy.setdefault(a,{})[b]=as_int(row['damage_factor'])/100
     # v8's type-effectiveness chart should use the current 18 types.
 
-    # Item effects are a curated and explicitly described Gen8-supported subset,
-    # sourced from our manually reviewed Showdown rule set (bundled in browser demo).
-    # This builder intentionally leaves item metadata in the separate demo JS source.
+    # Item labels/descriptions come from PokéAPI; effect *formulas* are separately
+    # curated in data/demo/ac9-demo.js. Non-modeled items are NOT comparators.
+    zh_items = {as_int(r['item_id']):r['name'] for r in rows(tables,'item_names')
+                if as_int(r['local_language_id']) == LANGUAGE_ID}
+    en_items = {as_int(r['item_id']):r['name'] for r in rows(tables,'item_names')
+                if as_int(r['local_language_id']) == 9}
+    desc_items = {as_int(r['item_id']):r.get('short_effect','') for r in rows(tables,'item_prose')
+                  if as_int(r['local_language_id']) == 9}
+    item_meta = {r['identifier']:{'id':as_int(r['id']),
+                   'name':zh_items.get(as_int(r['id'])) or en_items.get(as_int(r['id'])) or r['identifier'],
+                   'en':en_items.get(as_int(r['id']),r['identifier']),
+                   'description':desc_items.get(as_int(r['id']), '')}
+                 for r in rows(tables,'items')}
     result={'source':'PokéAPI CSV / Pokémon Showdown reviewed item rules',
             'revision':bundle.get('revision','unknown'),'generation':8,
             'versionGroup':'sword-shield','roster':team,'moves':move_map,
-            'typeTable':efficacy,'meta':{
+            'typeTable':efficacy,'itemMeta':item_meta,'meta':{'pokeapiItems':len(item_meta),
                 'availablePokemon':len(team),'moves':len(move_map),
                 'methodIds':sorted(RELEVANT_MOVE_METHODS),
                 'description':'Sword/Shield learnset filter. Simplified damage engine, special abilities/effects not simulated.'}}

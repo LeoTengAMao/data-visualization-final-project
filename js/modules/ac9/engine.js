@@ -1,7 +1,15 @@
 /* AC9 teaching-model engine. Pure and testable. Deliberately NOT an exact Gen8 damage simulator. */
 (function(root, factory) {
   const demo = root.AC9_DEMO || (typeof module !== 'undefined' ? require('../../../data/demo/ac9-demo.js') : null);
-  const data = root.AC9_DATA ? {...root.AC9_DATA, items: demo ? demo.items : root.AC9_DATA.items} : demo;
+  const data = root.AC9_DATA ? {
+    ...root.AC9_DATA,
+    items: (demo ? demo.items : root.AC9_DATA.items || []).map(item => ({
+      ...item,
+      name: root.AC9_DATA.itemMeta?.[item.id]?.name || item.name,
+      en: root.AC9_DATA.itemMeta?.[item.id]?.en || item.en,
+      officialDescription: root.AC9_DATA.itemMeta?.[item.id]?.description || ''
+    }))
+  } : demo;
   const api = factory(data);
   root.AC9Engine = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -37,12 +45,16 @@
     if (ai===1 && atkItemId==='choice-band') atk = Math.floor(atk*1.5);
     if (ai===3 && atkItemId==='choice-specs') atk = Math.floor(atk*1.5);
     if (di===4 && opts.defenderItemId==='assault-vest') def = Math.floor(def*1.5);
+    if (opts.defenderItemId==='eviolite' && defP.canEvolve) def = Math.floor(def*1.5);
     const eff = effectiveness(move.type,defP);
     if(eff===0) return Array(16).fill(0);
     const stab = atkP.types.includes(move.type) ? 1.5 : 1;
     let mult = stab*eff;
     if (atkItemId==='life-orb') mult *= 1.3;
     if (atkItemId==='expert-belt' && eff>1) mult *= 1.2;
+    if (atkItemId==='muscle-band' && move.category==='physical') mult *= 1.1;
+    if (atkItemId==='wise-glasses' && move.category==='special') mult *= 1.1;
+    if (itemById(atkItemId)?.boostType === move.type) mult *= 1.2;
     const base = Math.floor(Math.floor(((2*level/5+2)*move.power*atk/Math.max(1,def))/50)+2);
     return Array.from({length:16},(_,i) => Math.max(1,Math.floor(base*(85+i)/100*mult)));
   }
@@ -54,12 +66,15 @@
     const chance=rolls.filter(x=>x>=targetHp).length/16*(move.accuracy??100)/100;
     return {rolls,min:Math.min(...rolls),max:Math.max(...rolls),avg,targetMaxHp,targetHp,koChance:chance,eff:effectiveness(move.type,defP),stab:atkP.types.includes(move.type)};
   }
-  function healEndHp(hp,maxHp,itemId,usedBerry) {
+  function healEndHp(hp,maxHp,itemId,usedBerry,holderTypes=[]) {
     if (hp<=0) return {hp:0,usedBerry};
     if(itemId==='sitrus-berry'&&!usedBerry&&hp<=Math.floor(maxHp/2)) {
       hp=Math.min(maxHp,hp+Math.floor(maxHp/4)); usedBerry=true;
     }
     if(itemId==='leftovers') hp=Math.min(maxHp,hp+Math.max(1,Math.floor(maxHp/16)));
+    if(itemId==='black-sludge') hp=holderTypes.includes('Poison') ?
+      Math.min(maxHp,hp+Math.max(1,Math.floor(maxHp/16))) :
+      Math.max(0,hp-Math.max(1,Math.floor(maxHp/8)));
     return {hp,usedBerry};
   }
   function takeEnemyHit(current,maxHp,dmg,itemId,usedSash) {
@@ -82,7 +97,11 @@
         attackOutcome(atkP,defP,opts.ownMove,atkItemId,{level,attackEv:opts.attackEv??0}).avg>0) {
       hp=Math.max(0,hp-Math.max(1,Math.floor(maxHp/10)));
     }
-    hp=healEndHp(hp,maxHp,atkItemId,usedBerry).hp;
+    if(atkItemId==='shell-bell'&&opts.ownMove&&hp>0) {
+      const dealt=attackOutcome(atkP,defP,opts.ownMove,atkItemId,{level,attackEv:opts.attackEv??0}).avg;
+      if(dealt>0) hp=Math.min(maxHp,hp+Math.max(1,Math.floor(dealt/8)));
+    }
+    hp=healEndHp(hp,maxHp,atkItemId,usedBerry,atkP.types).hp;
     return {hp,maxHp,damage:taken};
   }
   function simulateTurns(atkP,defP,move,itemId,opts={}) {
@@ -106,6 +125,7 @@
       if(hp<=0||enemyHp<=0)return;
       const before=enemyHp;
       enemyHp=Math.max(0,enemyHp-atkDamage);
+      if(itemId==='shell-bell' && before>enemyHp && hp>0) hp=Math.min(maxHp,hp+Math.max(1,Math.floor((before-enemyHp)/8)));
       if(itemId==='life-orb'&&before>enemyHp) hp=Math.max(0,hp-Math.max(1,Math.floor(maxHp/10)));
     };
     const retaliate=()=>{
@@ -123,7 +143,7 @@
       if(hp>0&&enemyHp>0) {
         if(first){attack();retaliate();} else {retaliate();attack();}
       }
-      const finish=healEndHp(hp,maxHp,itemId,usedBerry);
+      const finish=healEndHp(hp,maxHp,itemId,usedBerry,atkP.types);
       hp=finish.hp; usedBerry=finish.usedBerry;
       series.push({turn,hp,enemyHp});
     }
