@@ -22,3 +22,8 @@
 .music-unlock button{background:#c9f5dc;border:0;color:#153d33;white-space:nowrap}
 #music-unlock-dismiss{padding:7px 10px;background:#ffffff22;color:white}
 @media(max-width:600px){.music-unlock{width:calc(100vw - 24px);flex-wrap:wrap;text-align:center}.dex-pages{gap:7px}.dex-pages button{padding:8px 10px}}
+
+/* Hide the number placeholder once the artwork has loaded. */
+.dex-placeholder[hidden] {
+  display: none !important;
+}

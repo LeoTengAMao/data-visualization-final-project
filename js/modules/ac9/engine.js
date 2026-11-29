@@ -1,13 +1,17 @@
 /* AC9 teaching-model engine. Pure and testable. Deliberately NOT an exact Gen8 damage simulator. */
 (function(root, factory) {
-  const api = factory(root.AC9_DEMO || (typeof module !== 'undefined' ? require('../../../data/demo/ac9-demo.js') : null));
+  const demo = root.AC9_DEMO || (typeof module !== 'undefined' ? require('../../../data/demo/ac9-demo.js') : null);
+  const data = root.AC9_DATA ? {...root.AC9_DATA, items: demo ? demo.items : root.AC9_DATA.items} : demo;
+  const api = factory(data);
   root.AC9Engine = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis, function(DATA) {
   'use strict';
   if (!DATA) return {};
-  const byId = id => DATA.roster.find(p => p.id === Number(id));
-  const itemById = id => DATA.items.find(i => i.id === id);
+  const pokemonById = new Map(DATA.roster.map(p => [p.id,p]));
+  const itemsById = new Map(DATA.items.map(i => [i.id,i]));
+  const byId = id => pokemonById.get(Number(id));
+  const itemById = id => itemsById.get(id);
   const moveById = id => DATA.moves[id];
   const clamp = (n,low,high) => Math.min(high,Math.max(low,n));
   function stat(species, index, level=50, ev=0, iv=31) {
@@ -126,7 +130,7 @@
     return {series,hp,maxHp,enemyHp,enemyMaxHp,first,atkDamage,enemyDamage};
   }
   function benchmark(atkP,move,itemId,opts={}) {
-    const summaries=DATA.roster.map(foe=>{
+    const summaries=(opts.scenarios || DATA.roster.slice(0,6)).map(foe=>{
       const result=attackOutcome(atkP,foe,move,itemId,{level:opts.level||50,attackEv:opts.attackEv??0,targetHpPercent:opts.targetHpPercent??100});
       const mySpeed=speed(atkP,itemId,{level:opts.level||50,speedEv:opts.speedEv??0});
       const theirSpeed=speed(foe,'none',{level:opts.level||50});
