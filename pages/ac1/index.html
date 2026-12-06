@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pokémon VisualDex — AC1 戰鬥定位與能力分析</title>
+  <link rel="stylesheet" href="ac1.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <div class="logo"><span class="logo-mark">V<span>D</span></span><div><strong>Pokémon <em>VisualDex</em></strong><small>INTERACTIVE VISUAL ANALYTICS</small></div></div>
+      <nav><a href="../../index.html">⌂ VisualDex 首頁</a><a class="active" href="index.html">AC1 定位分析</a><a href="../../index.html#modules">所有模組</a></nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="hero">
+      <p class="eyebrow">AC1 · STAT &amp; ROLE EXPLORER · OFFLINE</p>
+      <h1>戰鬥定位與<span>能力分析</span></h1>
+      <p>依種族值算出每隻寶可夢的戰鬥定位。先用左側條件縮小範圍，在散佈圖或平行座標中找出候選，點選最多 3 隻加入右側比較。</p>
+    </section>
+
+    <p id="ac1-status" class="status" role="status">正在載入本機資料…</p>
+
+    <div class="layout">
+      <aside class="card filters" aria-label="篩選條件">
+        <div class="card-head"><span class="kicker">01</span><h2>篩選條件</h2></div>
+        <label for="f-search">搜尋（中文／英文／編號）</label>
+        <div class="search-wrap">
+          <input id="f-search" type="search" placeholder="例如：卡、皮卡丘、garchomp、25" autocomplete="off"
+            role="combobox" aria-expanded="false" aria-controls="f-suggest-list" aria-autocomplete="list">
+          <div id="f-suggest" class="suggest" hidden><p class="suggest-head"></p><ul id="f-suggest-list" role="listbox"></ul></div>
+        </div>
+        <label for="f-type">屬性</label>
+        <select id="f-type"><option value="">全部屬性</option></select>
+        <label for="f-gen">世代</label>
+        <select id="f-gen"><option value="">全部世代</option></select>
+        <label for="f-legend">傳說／幻之寶可夢</label>
+        <select id="f-legend">
+          <option value="all">全部</option>
+          <option value="exclude">排除傳說與幻之</option>
+          <option value="only">只看傳說與幻之</option>
+        </select>
+        <label class="check"><input id="f-final" type="checkbox" checked> 只看最終進化型</label>
+        <fieldset class="roles">
+          <legend>戰鬥定位</legend>
+          <div id="f-roles"></div>
+        </fieldset>
+        <p id="f-count" class="count"></p>
+        <button id="f-reset" class="btn-outline" type="button">↺ 重設全部條件</button>
+        <details class="method">
+          <summary>戰鬥定位怎麼算？</summary>
+          <p>以所有寶可夢（預設型態）為母體，先算出四個分數：物理＝攻擊、特殊＝特攻、防禦＝HP、防禦、特防的平均、高速＝速度。每個分數再標準化（z-score），取最高者為該寶可夢的定位。標準化讓「三項平均」和「單一項目」可以公平比較。</p>
+        </details>
+      </aside>
+
+      <section class="main-col">
+        <article class="card">
+          <div class="card-head">
+            <span class="kicker">02</span><h2>能力分布散佈圖</h2>
+            <div class="axis-pickers">
+              <label>X 軸 <select id="x-stat"></select></label>
+              <label>Y 軸 <select id="y-stat"></select></label>
+            </div>
+          </div>
+          <p class="hint">顏色代表定位。滑過看數值，點一下加入比較。平行座標框選後，範圍外的點會變淡。</p>
+          <div id="scatter" class="chart"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <span class="kicker">03</span><h2>六項能力平行座標</h2>
+            <button id="pcp-clear" class="btn-outline small" type="button">清除框選</button>
+          </div>
+          <p class="hint">每條線是一隻寶可夢。在任一條軸上拖曳可框選範圍，多條軸的框選會同時成立。</p>
+          <div id="pcp" class="chart"></div>
+        </article>
+      </section>
+
+      <aside class="card compare" aria-label="比較">
+        <div class="card-head"><span class="kicker">04</span><h2>候選比較</h2></div>
+        <div id="compare-list" class="compare-list"></div>
+        <div id="radar" class="chart"></div>
+        <div id="bars" class="chart"></div>
+      </aside>
+    </div>
+  </main>
+
+  <div id="tooltip" class="tooltip" hidden></div>
+
+  <script src="../../vendor/d3.min.js"></script>
+  <script src="../../data/generated/pokemon-data.js"></script>
+  <script src="../../js/core/data.js"></script>
+  <script src="../../js/core/state.js"></script>
+  <script src="ac1.js"></script>
+</body>
+</html>
