@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AC3｜隊伍屬性互補與弱點分析 — Pokémon VisualDex</title>
+  <link rel="stylesheet" href="ac3.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <div class="logo"><span class="logo-mark">V<span>D</span></span><div><strong>Pokémon <em>VisualDex</em></strong><small>INTERACTIVE VISUAL ANALYTICS</small></div></div>
+      <nav><a href="../../index.html">⌂ VisualDex 首頁</a><a class="active" href="index.html">AC3 隊伍分析</a><a href="../../index.html#modules">所有模組</a></nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">AC3 · GEN 8 / SWORD &amp; SHIELD · OFFLINE</p>
+        <h1>隊伍屬性互補<br><span>與弱點分析</span></h1>
+        <p>組一支最多六隻的隊伍，看整隊被哪些屬性打穿、哪些屬性沒人抵抗，再試著換掉一隻，比較換之前和換之後的差別。</p>
+      </div>
+      <div class="hero-brief">
+        <strong>先找共同弱點，再試替換。</strong>
+        <p>① 加入隊員 → ② 看熱圖與弱點總表 → ③ 點屬性或隊員看細節 → ④ 用「替換建議」預覽改善效果。</p>
+      </div>
+    </section>
+
+    <p id="data-status" class="data-status" role="status">正在載入資料…</p>
+
+    <!-- 01 TEAM -->
+    <section>
+      <div class="section-heading">
+        <div><span class="kicker">01 / TEAM</span><h2>組建隊伍</h2></div>
+        <div class="heading-actions">
+          <button id="sample-team" class="outline-btn" type="button">載入範例隊伍</button>
+          <button id="clear-team" class="outline-btn" type="button">清空隊伍</button>
+        </div>
+      </div>
+      <div class="team-bar">
+        <div class="search-box">
+          <label for="search">搜尋寶可夢（中文／英文／圖鑑編號）</label>
+          <input id="search" type="search" placeholder="例如：暴鯉龍、garchomp、445" autocomplete="off">
+          <ul id="search-results" class="search-results" hidden></ul>
+          <p id="search-hint" class="fineprint">加入到：<strong id="target-slot-label">第一個空位</strong></p>
+        </div>
+        <div id="team-slots" class="team-slots"></div>
+      </div>
+    </section>
+
+    <!-- KPIs -->
+    <section class="metrics" id="metrics"></section>
+
+    <!-- 02 VIEWS -->
+    <section>
+      <div class="section-heading">
+        <div><span class="kicker">02 / DEFENSE &amp; COVERAGE</span><h2>整隊弱點與打點</h2></div>
+        <div id="focus-info" class="focus-info">點熱圖的欄（屬性）或列（隊員），其他圖會一起標示。</div>
+      </div>
+
+      <article class="chart-panel">
+        <div class="chart-head">
+          <div><span class="panel-index">VIEW A</span><h3>弱點熱圖：每隻隊員被各屬性攻擊的倍率</h3></div>
+          <div class="legend" id="heat-legend"></div>
+        </div>
+        <p class="chart-explain">一列是一隻隊員，一欄是一種攻擊屬性。紅色代表會受到較多傷害，藍色代表抵抗，空白是普通（1×）。往下看一整欄，紅色越多代表這個屬性越能打穿整隊。</p>
+        <div id="heatmap" class="chart-container"></div>
+      </article>
+
+      <div class="chart-grid">
+        <article class="chart-panel">
+          <div class="chart-head">
+            <div><span class="panel-index">VIEW B</span><h3>全隊弱點總表</h3></div>
+            <div class="toggle" role="group" aria-label="排序">
+              <button type="button" class="tab selected" data-sort="type">屬性順序</button>
+              <button type="button" class="tab" data-sort="risk">依危險程度</button>
+            </div>
+          </div>
+          <p class="chart-explain">每一格代表一隻隊員：往上是「怕」的隊員，往下是「抗或免疫」的隊員。超過虛線（3 隻怕）就標為危險屬性。</p>
+          <div id="weakbar" class="chart-container"></div>
+        </article>
+
+        <article class="chart-panel">
+          <div class="chart-head">
+            <div><span class="panel-index">VIEW C</span><h3>本系攻擊打點</h3></div>
+          </div>
+          <p class="chart-explain">假設每隻隊員只用自己屬性的招式（本系招式），有幾隻能對該屬性的對手打出 2 倍以上傷害。「✕」表示整隊都打不出效果絕佳。</p>
+          <div id="coverage" class="chart-container"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 03 WHAT-IF -->
+    <section>
+      <div class="section-heading">
+        <div><span class="kicker">03 / WHAT-IF</span><h2>替換建議</h2></div>
+      </div>
+      <article class="chart-panel">
+        <div class="whatif-controls">
+          <div>
+            <label for="whatif-slot">要替換（或新增）的位置</label>
+            <select id="whatif-slot"></select>
+          </div>
+          <label class="check"><input type="checkbox" id="opt-final" checked> 只看最終進化型</label>
+          <label class="check"><input type="checkbox" id="opt-legend" checked> 排除傳說／幻之寶可夢</label>
+        </div>
+        <p class="chart-explain">系統把所有《劍／盾》可用的寶可夢依「屬性組合」分組，逐一試著放進這個位置，計算整隊<strong>曝險分數</strong>會下降多少（越往左越好）。<b>滑鼠移到長條上可預覽</b>，熱圖和弱點總表會暫時換成替換後的樣子；點一下會列出這個屬性組合的寶可夢讓你選。</p>
+        <div id="whatif" class="chart-container"></div>
+        <div id="whatif-picks" class="whatif-picks"></div>
+      </article>
+    </section>
+
+    <section class="limitations">
+      <h3>計算方式與限制</h3>
+      <p><strong>曝險分數：</strong>對每種攻擊屬性，把隊員的倍率換成分數再加總（4× = +2、2× = +1、1× = 0、½ = −1、¼ 或免疫 = −2），只計入加總大於 0 的屬性。分數越高代表整隊越容易被某些屬性集中打穿。</p>
+      <p><strong>危險屬性：</strong>有 3 隻以上隊員怕的屬性。<strong>無人抵抗：</strong>沒有任何一隻隊員抗或免疫的屬性。</p>
+      <p><strong>資料：</strong>PokéAPI 本機快照，以《劍／盾》可學習招式的寶可夢為名單（含 DLC 與地區型態）；屬性相剋表為第八世代版本。</p>
+      <p><strong>尚未考慮：</strong>特性（例如飄浮免疫地面）、極巨化等特殊機制、實際招式配置（屬 AC2）、種族值與速度。打點只看本系屬性，不代表實際招式。</p>
+    </section>
+  </main>
+
+  <div id="tooltip" class="tooltip" role="tooltip"></div>
+
+  <script src="../../vendor/d3.min.js"></script>
+  <script src="../../data/generated/ac3-data.js"></script>
+  <script src="../../js/core/state.js"></script>
+  <script src="../../js/core/images.js"></script>
+  <script src="ac3.js"></script>
+</body>
+</html>
