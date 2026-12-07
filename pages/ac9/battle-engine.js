@@ -74,5 +74,23 @@
     settle(b);snapshot(b);return b;
   }
   function compare(teams,items,seed,count=20){return items.map(item=>{const results={item,A:0,B:0,draw:0,limit:0};for(let i=0;i<count;i++){const copy=teams.map(t=>t.map(p=>({...p})));copy[0][0].item=item;const b=create(copy,(seed+i)>>>0);while(!b.result)step(b,[ai(b,0),ai(b,1)]);results[b.result]++;}return results;});}
-  const api={create,actions,ai,step,compare,active};root.AC9Battle=api;if(typeof module!=='undefined')module.exports=api;
+  // Compare hypothetical next turns against the exact current matchup. Never consume the live RNG or mutate the live battle.
+  function preview(b,moveId,items,count=32) {
+    if(!actions(b,0).some(a=>a.kind==='move'&&a.move===moveId))return [];
+    const p=active(b,0),q=active(b,1);
+    return [...new Set(items)].filter(id=>E.itemById(id)).map(item=>{
+      let own=0,enemy=0,ko=0;
+      for(let i=0;i<count;i++){
+        const copy={...b,teams:b.teams.map(t=>t.map(x=>({...x}))),active:[...b.active],events:[],history:[],seed:(b.seed+Math.imul(i,0x9e3779b9))>>>0};
+        const holder=active(copy,0);
+        if(item!==holder.item){holder.item=item;holder.consumed=false;holder.locked=null;}
+        step(copy,[{kind:'move',move:moveId},ai(copy,1)]);
+        const a=active(copy,0),d=active(copy,1);own+=a.hp;enemy+=q.hp-d.hp;if(!d.hp)ko++;
+      }
+      const rolls=E.damageRolls(p.species,q.species,E.moveById(moveId),item,{level:50,defenderItemId:q.item});
+      const ownSpeed=E.speed(p.species,item,{level:50}),enemySpeed=E.speed(q.species,q.item,{level:50});
+      return {item,netDamage:100*enemy/count/q.maxHp,ownHp:100*own/count/p.maxHp,koRate:100*ko/count,damageMin:Math.min(...rolls),damageMax:Math.max(...rolls),ownSpeed,enemySpeed};
+    });
+  }
+  const api={create,actions,ai,step,compare,active,preview};root.AC9Battle=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

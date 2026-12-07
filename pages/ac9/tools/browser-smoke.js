@@ -1,0 +1,26 @@
+/* Optional real Chrome browser smoke test: node pages/ac9/tools/browser-smoke.js [chrome executable] */
+const assert=require('node:assert/strict'),{spawn}=require('node:child_process'),{pathToFileURL}=require('node:url'),path=require('node:path'),fs=require('node:fs'),os=require('node:os');
+const executable=process.argv[2]||process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const profile=fs.mkdtempSync(path.join(os.tmpdir(),'ac9-smoke-'));
+const browser=spawn(executable,['--headless','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-pipe',`--user-data-dir=${profile}`,'about:blank'],{stdio:['ignore','ignore','ignore','pipe','pipe']});
+let next=0,buffer='',session;const calls=new Map(),exceptions=[];
+browser.stdio[4].on('data',chunk=>{buffer+=chunk.toString();let boundary;while((boundary=buffer.indexOf('\0'))>=0){const m=JSON.parse(buffer.slice(0,boundary));buffer=buffer.slice(boundary+1);if(m.id){const p=calls.get(m.id);if(p){calls.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}}else if(m.method==='Runtime.exceptionThrown')exceptions.push(m.params.exceptionDetails);}});
+function send(method,params={},sid=session){return new Promise((resolve,reject)=>{const id=++next;calls.set(id,{resolve,reject});browser.stdio[3].write(JSON.stringify({id,method,params,...(sid?{sessionId:sid}:{})})+'\0');});}
+async function evalJS(expression){const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text+' '+(r.exceptionDetails.exception?.description||''));return r.result.value;}
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+async function main(){const {targetId}=await send('Target.createTarget',{url:'about:blank'},null);({sessionId:session}=await send('Target.attachToTarget',{targetId,flatten:true},null));await send('Runtime.enable');await send('Page.enable');await send('Emulation.setDeviceMetricsOverride',{width:1360,height:900,deviceScaleFactor:1,mobile:false});await send('Page.navigate',{url:pathToFileURL(path.resolve(__dirname,'../index.html')).href});
+  for(let i=0;i<100;i++){if(await evalJS('!!document.querySelector(".move-btn")'))break;await delay(100);}
+  assert.equal(await evalJS('document.querySelectorAll(".fighter").length'),2);assert.equal(await evalJS('document.querySelectorAll(".bench-member").length'),12);assert.equal(await evalJS('document.querySelector("#team-editor").hidden'),true);assert.ok(await evalJS('!!document.querySelector("#battle-items svg")'));
+  if(process.env.AC9_SMOKE_SCREENSHOT){const shot=await send('Page.captureScreenshot',{format:'png'});fs.writeFileSync(process.env.AC9_SMOKE_SCREENSHOT,Buffer.from(shot.data,'base64'));}
+  assert.ok(await evalJS('document.querySelector("#battle-status").textContent.includes("1")'));await evalJS('document.querySelector(".move-btn").click()');assert.ok(await evalJS('document.querySelector("#battle-log").textContent.includes("第 1 回合")'));
+  await evalJS('(()=>{const f=document.querySelector("#preview-item");f.value="expert-belt";f.dispatchEvent(new Event("change"));})()');assert.ok(await evalJS('document.querySelector("#analysis-summary").textContent.includes("達人帶") || document.querySelector("#analysis-summary").textContent.includes("達人")'));
+  await evalJS('document.querySelector("#apply-item").click()');assert.ok(await evalJS('document.querySelector("#battle-status").textContent.includes("1")'));assert.ok(await evalJS('document.querySelector(".fighter-item").textContent.includes("達人")'));
+  await evalJS('document.querySelector("#edit-open").click()');assert.equal(await evalJS('document.querySelector("#team-editor").hidden'),false);await evalJS('(()=>{const f=document.querySelector("#edit-item");f.value="leftovers";f.dispatchEvent(new Event("change"));document.querySelector("#edit-start").click();})()');assert.equal(await evalJS('document.querySelector("#team-editor").hidden'),true);
+  assert.ok(await evalJS('document.querySelector(".fighter-item").textContent.includes("吃剩")'));
+  await evalJS('document.querySelector(".can-switch").click()');assert.ok(await evalJS('document.querySelector("#battle-log").textContent.includes("登場")'));assert.ok(await evalJS('!!document.querySelector("#battle-hp svg")'));
+  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});assert.equal(await evalJS('document.documentElement.scrollWidth <= innerWidth+2'),true);
+  assert.equal(await evalJS('(()=>{for(let i=0;i<120;i++){if(document.querySelector("#action-title").textContent==="對戰結束")return true;const b=document.querySelector(".move-btn.recommended")||document.querySelector(".move-btn")||document.querySelector("#battle-actions button")||document.querySelector(".can-switch");if(!b)return false;b.click();}return false;})()'),true);
+  assert.equal(exceptions.length,0,JSON.stringify(exceptions));console.log('PASS: default 6v6, one-click move, live D3 preview, apply item, team editing, switch, responsive mobile width, completed match, no JS exceptions');
+}
+const timeout=setTimeout(()=>{console.error('Browser smoke timed out');browser.kill();process.exitCode=1;},30000);
+main().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{clearTimeout(timeout);browser.kill();});

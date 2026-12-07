@@ -5,7 +5,7 @@
 ## 入口與頁面
 
 - `index.html`：新的 **VisualDex 總入口**。直接雙擊即可使用；可從首頁進入四大主題、瀏覽本機 PokéAPI 全圖鑑、開啟／關閉背景音樂。
-- `ac9.html`：原本 AC9「多情境攜帶物戰術決策與風險分析」頁面，從 `index.html` 的 AC9 卡片進入。
+- `pages/ac9/index.html`：AC9 戰術實驗室，從 `index.html` 的 AC9 卡片進入。
 - `pages/placeholders/ac1.html`、`ac3.html`、`ac5.html`：組員網頁尚未接入時的導覽預留頁，不代表已完成功能。
 - `starter-home.html`：保留較舊的資料讀取／種族值測試頁面；需要跑 `python scripts/setup.py` 才能完成 CSV / D3 v7 初始化。
 

@@ -1,48 +1,61 @@
-/* UI for the isolated AC9 6v6 model. */
+/* AC9's single, live battle workspace. Team configuration is optional. */
 (() => {
   'use strict';
-  const E=window.AC9Engine,B=window.AC9Battle,$=id=>document.getElementById(id);
+  const E=window.AC9Engine,B=window.AC9Battle,$=id=>document.getElementById(id),d=window.d3;
   const roster=E.DATA.roster.filter(p=>p.moves.some(m=>E.moveById(m)?.power));
-  const editors=[];let battle=null;
-  const el=(tag,text,parent)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(parent)parent.appendChild(n);return n;};
-  function option(select,value,label){const n=el('option',label,select);n.value=value;return n;}
-  function select(parent,label){const l=el('label',label,parent);return el('select',null,l);}
-  for(let side=0;side<2;side++){
-    const pane=el('article',null,$('team-editors'));pane.className='control-card';el('h3',side===0?'我方隊伍 · A':'對方隊伍 · B',pane);const rows=[];editors.push(rows);
-    for(let i=0;i<6;i++){
-      const row=el('div',null,pane);row.className='battle-member';
-      const species=select(row,`${i+1}. 寶可夢`),item=select(row,'攜帶物'),moveSelects=[];
-      const preferred=[445,887,823,748,530,635];
-      roster.forEach(p=>option(species,p.id,`${p.name} / ${p.en}`));
-      species.value=roster.find(p=>p.id===preferred[(i+side)%6])?.id??roster[(i+side)%roster.length].id;
-      E.DATA.items.forEach(x=>option(item,x.id,x.name));item.value=['life-orb','choice-scarf','leftovers','focus-sash','choice-band','sitrus-berry'][(i+side)%6];
-      const moves=el('div',null,row);moves.className='battle-moves';for(let j=0;j<4;j++)moveSelects.push(select(moves,`招式 ${j+1}`));
-      function fill(){const p=E.byId(Number(species.value)),ids=p.moves.filter(m=>E.moveById(m)?.power);moveSelects.forEach((s,j)=>{s.replaceChildren();option(s,'','—');ids.forEach(m=>option(s,m,E.moveById(m).name));s.value=ids[j]||'';});}
-      species.addEventListener('change',fill);fill();rows.push({species,item,moveSelects});
-    }
-  }
-  function teams(){return editors.map(t=>t.map(r=>({id:Number(r.species.value),item:r.item.value,moves:r.moveSelects.map(s=>s.value)})));}
+  const types={Normal:'一般',Fire:'火',Water:'水',Grass:'草',Electric:'電',Ice:'冰',Fighting:'格鬥',Poison:'毒',Ground:'地面',Flying:'飛行',Psychic:'超能力',Bug:'蟲',Rock:'岩石',Ghost:'幽靈',Dragon:'龍',Dark:'惡',Steel:'鋼',Fairy:'妖精'};
+  const pct=n=>`${Math.round(n)}%`, round=n=>Math.round(n), itemName=id=>E.itemById(id)?.name||id;
+  const el=(tag,text,parent,cls)=>{const n=document.createElement(tag);if(text!==null&&text!==undefined)n.textContent=text;if(cls)n.className=cls;if(parent)parent.appendChild(n);return n;};
+  const opt=(node,val,label)=>{const n=el('option',label,node);n.value=val;return n;};
+  const button=(parent,label,fn,cls='subtle')=>{const x=el('button',label,parent,cls);x.type='button';x.addEventListener('click',fn);return x;};
+  const copy=t=>t.map(team=>team.map(p=>({...p,moves:[...p.moves]})));
+  function defaultMoves(p){const curated=window.AC9_DEMO?.roster.find(x=>x.id===p.id)?.moves||[],normalized=id=>id.replace(/-/g,'');const matched=curated.map(id=>p.moves.find(m=>normalized(m)===normalized(id))).filter(Boolean);return [...new Set([...matched,...p.moves])].filter(m=>E.moveById(m)?.power).slice(0,4);}
+  function defaults(){const ids=[445,887,823,748,530,635],items=['life-orb','choice-scarf','leftovers','focus-sash','choice-band','sitrus-berry'];return [0,1].map(s=>ids.map((_,i)=>{const j=(i+s)%6,p=E.byId(ids[j])||roster[j%roster.length];return {id:p.id,item:items[j],moves:defaultMoves(p)};}));}
+  let configs=defaults(),draft=copy(configs),battle=null,analysisMove='',alternative='choice-scarf';
   const seed=()=>Number($('battle-seed').value)>>>0;
-  const describe=(a,s)=>a.kind==='move'?E.moveById(a.move).name:a.kind==='switch'?`換上 ${battle.teams[s][a.index].species.name}`:'等待對方替換';
+  const current=()=>draft[Number($('edit-side').value)][Number($('edit-slot').value)];
+  const moveFields=[];for(let i=0;i<4;i++){const label=el('label',`招式 ${i+1}`,$('edit-moves'));const field=el('select',null,label);moveFields.push(field);field.addEventListener('change',()=>{current().moves=moveFields.map(m=>m.value).filter(Boolean);});}
+  E.DATA.items.forEach(x=>{opt($('edit-item'),x.id,x.name);opt($('preview-item'),x.id,x.name);});
+  function fillSpecies(){const q=$('species-search').value.trim().toLowerCase(),p=current();$('edit-species').replaceChildren();roster.filter(x=>x.id===p.id||`${x.id} ${x.name} ${x.en}`.toLowerCase().includes(q)).forEach(x=>opt($('edit-species'),x.id,`${x.name} / ${x.en}`));$('edit-species').value=p.id;}
+  function fillMoves(){const p=current(),ids=E.byId(p.id).moves.filter(m=>E.moveById(m)?.power);moveFields.forEach((s,i)=>{s.replaceChildren();opt(s,'','不選擇');ids.forEach(id=>opt(s,id,E.moveById(id).name));s.value=p.moves[i]||'';});}
+  function fillSlot(){const s=$('edit-slot'),old=Number(s.value)||0;s.replaceChildren();draft[Number($('edit-side').value)].forEach((p,i)=>opt(s,i,`${i+1}. ${E.byId(p.id).name}`));s.value=old;}
+  function editRender(){fillSlot();$('species-search').value='';fillSpecies();$('edit-item').value=current().item;fillMoves();}
+  function toggleEditor(open){$('team-editor').hidden=!open;$('edit-open').setAttribute('aria-expanded',String(open));if(open){draft=copy(configs);editRender();$('edit-status').textContent='';}}
+  $('edit-open').addEventListener('click',()=>toggleEditor($('team-editor').hidden));$('edit-close').addEventListener('click',()=>toggleEditor(false));$('edit-side').addEventListener('change',editRender);$('edit-slot').addEventListener('change',editRender);$('species-search').addEventListener('input',fillSpecies);
+  $('edit-species').addEventListener('change',()=>{const p=current();p.id=Number($('edit-species').value);p.moves=defaultMoves(E.byId(p.id));fillSlot();fillMoves();});$('edit-item').addEventListener('change',()=>{current().item=$('edit-item').value;});
+  $('edit-default').addEventListener('click',()=>{draft=defaults();editRender();});
+  function start(t=configs){const next=B.create(t,seed());configs=copy(t);battle=next;analysisMove='';toggleEditor(false);render();}
+  $('edit-start').addEventListener('click',()=>{try{start(draft);}catch(e){$('edit-status').textContent=e.message;}});$('battle-start').addEventListener('click',()=>start());
+  const portrait=(p,parent)=>{const box=el('div',null,parent,'portrait');const fallback=el('span',types[p.species.types[0]]||'◈',box),img=el('img',null,box);img.alt='';img.hidden=true;img.addEventListener('load',()=>{img.hidden=false;fallback.hidden=true;});img.addEventListener('error',()=>{img.hidden=true;fallback.hidden=false;});img.src=`../../assets/images/pokemon/${p.species.id}.png`;};
+  function fighter(s){const p=B.active(battle,s),card=el('div',null,$('battle-field'),`fighter${s?' enemy':''}`);const head=el('div',null,card,'fighter-top');portrait(p,head);const text=el('div',null,head);el('small',s?'對手 / AI':'我方 / PLAYER',text);el('h3',p.species.name,text);el('small',p.species.types.map(t=>types[t]||t).join(' · '),text);const line=el('div',null,card,'hp-line');el('span','HP',line);el('span',`${p.hp} / ${p.maxHp} · ${pct(100*p.hp/p.maxHp)}`,line);const track=el('div',null,card,'hp-track'),fill=el('div',null,track,`hp-fill${p.hp/p.maxHp<.25?' low':''}`);fill.style.width=`${100*p.hp/p.maxHp}%`;el('p',`道具：${itemName(p.item)}${p.consumed?'（已消耗）':''}${p.locked?' · 講究鎖招':''}`,card,'fighter-item');}
+  function execute(action){try{B.step(battle,[action,B.ai(battle,1)]);if(!battle.result&&B.active(battle,1).hp===0&&B.active(battle,0).hp>0)B.step(battle,[{kind:'wait'},B.ai(battle,1)]);analysisMove='';render();}catch(e){$('action-hint').textContent=e.message;}}
   function render(){
-    $('battle-field').replaceChildren();
-    const result={A:'我方勝利',B:'對方勝利',draw:'平手',limit:'達 100 回合上限'};
-    $('battle-status').textContent=battle.result?result[battle.result]:`已完成 ${battle.turn} 回合${battle.active.some((_,s)=>!B.active(battle,s).hp)?' · 請替換倒下成員':''}`;
-    battle.teams.forEach((t,s)=>{const card=el('article',null,$('battle-field'));card.className='control-card';el('h3',s===0?'我方現況':'對方現況',card);
-      t.forEach((p,i)=>{const row=el('div',null,card);row.className='battle-hp-row';el('span',`${i===battle.active[s]?'▶ ':''}${p.species.name} · ${E.itemById(p.item).name}${p.consumed?' (已消耗)':''}${p.locked?' · 鎖招':''}`,row);const bar=el('progress',null,row);bar.max=p.maxHp;bar.value=p.hp;el('span',`${p.hp}/${p.maxHp}`,row);});
-      const sel=$(s?'battle-action-b':'battle-action-a');sel.replaceChildren();if(s===1&&!battle.result)option(sel,'auto','自動：最大預期傷害');B.actions(battle,s).forEach(a=>option(sel,JSON.stringify(a),describe(a,s)));sel.disabled=!!battle.result;
-    });
-    $('battle-next').disabled=!!battle.result;
-    const log=$('battle-log');log.replaceChildren();battle.events.forEach(e=>el('li',`${e.turn?`R${e.turn} `:''}${e.side===0?'A · ':e.side===1?'B · ':''}${e.text}`,log));log.scrollTop=log.scrollHeight;
-    if(!window.d3)return;const d=d3,root=d.select('#battle-hp');root.selectAll('*').remove();const svg=root.append('svg').attr('viewBox','0 0 420 220').attr('role','img').attr('aria-label','全隊剩餘 HP 百分比折線圖');
-    const x=d.scale.linear().domain([0,Math.max(1,battle.turn)]).range([45,400]),y=d.scale.linear().domain([0,100]).range([180,20]);
-    svg.append('g').attr('transform','translate(0,180)').call(d.svg.axis().scale(x).orient('bottom').ticks(Math.min(8,Math.max(1,battle.turn))).tickFormat(d.format('d')));
-    svg.append('g').attr('transform','translate(45,0)').call(d.svg.axis().scale(y).orient('left').ticks(5));
-    [0,1].forEach(s=>{const color=s?'#f4a261':'#51d6a2';svg.append('path').datum(battle.history).attr('d',d.svg.line().x(v=>x(v.turn)).y(v=>y(v.hp[s]))).attr('fill','none').attr('stroke',color).attr('stroke-width',3);svg.selectAll(`.point-${s}`).data(battle.history).enter().append('circle').attr('class',`point-${s}`).attr('cx',v=>x(v.turn)).attr('cy',v=>y(v.hp[s])).attr('r',3).attr('fill',color);svg.append('text').attr('x',s?210:60).attr('y',207).attr('fill',color).text(s?'B 對方':'A 我方');});
+    const a=B.active(battle,0),q=B.active(battle,1),actions=B.actions(battle,0),moves=actions.filter(x=>x.kind==='move'),swaps=actions.filter(x=>x.kind==='switch'),best=B.ai(battle,0);
+    $('battle-status').textContent=battle.result?({A:'我方勝利',B:'對方勝利',draw:'平手',limit:'100 回合上限'}[battle.result]):`回合 ${battle.turn+1}`;
+    $('battle-field').replaceChildren();fighter(0);fighter(1);$('bench').replaceChildren();
+    battle.teams.forEach((t,s)=>{const row=el('div',null,$('bench'),'bench-team');row.setAttribute('aria-label',s?'對手隊伍':'我方隊伍');t.forEach((p,i)=>{const action=s===0&&swaps.find(x=>x.index===i),cls=`bench-member${i===battle.active[s]?' active':''}${p.hp===0?' dead':''}`;const c=action?button(row,null,()=>execute(action),`${cls} can-switch`):el('div',null,row,cls);c.title=`${p.species.name} · ${itemName(p.item)}${action?' · 點擊換人':''}`;if(action)c.setAttribute('aria-label',`換上${p.species.name}`);el('b',p.species.name,c);el('small',p.hp?pct(p.hp/p.maxHp*100):'倒下',c);});});
+    $('battle-actions').replaceChildren();$('switch-actions').replaceChildren();$('enemy-action').textContent='對手：自動操作';
+    $('action-title').textContent=battle.result?'對戰結束':!a.hp?'請替換倒下成員':'選擇招式';
+    $('action-hint').textContent=battle.result?'重新對戰或編輯隊伍，再試一次。':!a.hp?'從仍有 HP 的成員中選擇一位。':'點擊招式即執行一回合；綠色卡片為 AI 預估傷害最高招式。';
+    moves.forEach(action=>{const m=E.moveById(action.move),rolls=E.damageRolls(a.species,q.species,m,a.item,{level:50,defenderItemId:q.item}),eff=E.effectiveness(m.type,q.species),btn=button($('battle-actions'),null,()=>execute(action),`move-btn${best?.move===action.move?' recommended':''}`);const left=el('span',null,btn);el('b',m.name,left);el('small',`${types[m.type]||m.type} · ${eff===0?'免疫':`×${eff}`} · 命中 ${m.accuracy??100}%`,left);el('strong',`${Math.min(...rolls)}–${Math.max(...rolls)} HP`,btn);});
+    if(swaps.length)el('span',a.hp?'想換人？直接點選上方我方備戰成員。':'點選上方仍有 HP 的我方成員替換。',$('switch-actions'),'muted');
+    if(actions.some(x=>x.kind==='wait'))button($('battle-actions'),'繼續',()=>execute({kind:'wait'}),'primary');
+    $('preview-move').replaceChildren();moves.forEach(x=>opt($('preview-move'),x.move,E.moveById(x.move).name));if(!moves.some(x=>x.move===analysisMove))analysisMove=best?.move||'';$('preview-move').value=analysisMove;
+    if(alternative===a.item)alternative=a.item==='choice-scarf'?'leftovers':'choice-scarf';$('preview-item').value=alternative;renderAnalysis();renderHistory();
+    const log=$('battle-log');log.replaceChildren();battle.events.slice(-100).forEach(e=>el('li',`${e.turn?`R${e.turn} · `:''}${e.side===0?'我方：':e.side===1?'對手：':''}${e.text}`,log,e.type));log.scrollTop=log.scrollHeight;$('event-count').textContent=`${battle.events.length} 筆事件（最近 100 筆）`;
   }
-  $('battle-start').addEventListener('click',()=>{try{battle=B.create(teams(),seed());$('battle-items').replaceChildren();render();}catch(e){$('battle-status').textContent=e.message;}});
-  $('battle-next').addEventListener('click',()=>{try{const a=$('battle-action-a').value,b=$('battle-action-b').value;B.step(battle,[JSON.parse(a),b==='auto'?B.ai(battle,1):JSON.parse(b)]);render();}catch(e){$('battle-status').textContent=e.message;}});
-  $('battle-compare').addEventListener('click',()=>{try{const t=teams(),items=[...new Set([t[0][0].item,'none','life-orb','choice-scarf','leftovers','focus-sash'])];const results=B.compare(t,items,seed());const box=$('battle-items');box.replaceChildren();const svg=d3.select(box).append('svg').attr('viewBox',`0 0 420 ${results.length*38+35}`).attr('role','img').attr('aria-label','道具模擬勝負分布');
-    const keys=['A','B','draw','limit'],colors=['#51d6a2','#f4a261','#a4b0be','#b99bf7'];results.forEach((r,i)=>{const g=svg.append('g').attr('transform',`translate(0,${i*38+12})`);g.append('text').attr('x',4).attr('y',13).text(E.itemById(r.item).name);let x=118;keys.forEach((k,j)=>{const w=r[k]*10;g.append('rect').attr('x',x).attr('width',w).attr('height',15).attr('fill',colors[j]);x+=w;});g.append('text').attr('x',325).attr('y',13).text(`${r.A}/20 勝`);});el('p','綠：我方勝　橘：對方勝　灰：平手　紫：回合上限',box);
-    }catch(e){$('battle-status').textContent=e.message;}});
+  function renderAnalysis(){const a=B.active(battle,0),q=B.active(battle,1),move=E.moveById(analysisMove);$('battle-items').replaceChildren();$('analysis-table').replaceChildren();$('analysis-context').textContent=`${a.species.name} vs ${q.species.name} · ${move?.name||'暫無攻擊行動'}`;$('analysis-controls').hidden=!move||!!battle.result;$('apply-item').disabled=!move||!!battle.result;
+    if(!move||battle.result){$('analysis-summary').textContent='選擇有效的出場成員開始下一回合，即可分析道具效果。';return;}
+    const rows=B.preview(battle,analysisMove,[a.item,alternative,'none','leftovers','life-orb','choice-scarf']);const baseline=rows[0],candidate=rows.find(x=>x.item===alternative);const dd=candidate.netDamage-baseline.netDamage,dh=candidate.ownHp-baseline.ownHp;
+    const signed=x=>`${x>=0?'+':''}${x.toFixed(1)}`;$('analysis-summary').textContent=`${itemName(alternative)} 相較 ${itemName(a.item)}：對手 HP 平均減少 ${signed(dd)} 個百分點，我方回合末 HP ${signed(dh)} 個百分點。${itemName(alternative)}：${E.itemById(alternative).risk}`;
+    const svg=d.select('#battle-items').append('svg').attr('viewBox',`0 0 455 ${rows.length*41+38}`).attr('role','img').attr('aria-label','道具下一回合 HP 預估比較，綠為我方剩餘血量，橘為對手減少血量');const x=d.scale.linear().domain([0,100]).range([0,250]);
+    rows.forEach((r,i)=>{const g=svg.append('g').attr('transform',`translate(0,${i*41+10})`);g.append('text').attr('x',2).attr('y',16).style('font-weight',r.item===a.item?'bold':'normal').text(`${r.item===a.item?'● ':''}${itemName(r.item)}`);g.append('rect').attr('x',125).attr('y',2).attr('width',250).attr('height',10).attr('rx',3).attr('fill','#e6edef');g.append('rect').attr('x',125).attr('y',2).attr('width',x(Math.max(0,r.ownHp))).attr('height',10).attr('rx',3).attr('fill','#178c79');g.append('text').attr('x',380).attr('y',11).text(pct(r.ownHp));g.append('rect').attr('x',125).attr('y',16).attr('width',250).attr('height',10).attr('rx',3).attr('fill','#f5eae5');g.append('rect').attr('x',125).attr('y',16).attr('width',x(Math.max(0,r.netDamage))).attr('height',10).attr('rx',3).attr('fill','#d56c3e');g.append('text').attr('x',380).attr('y',25).text(pct(r.netDamage));});
+    svg.append('text').attr('x',125).attr('y',rows.length*41+24).style('fill','#178c79').text('■ 我方回合末 HP');svg.append('text').attr('x',280).attr('y',rows.length*41+24).style('fill','#d56c3e').text('■ 對手淨減 HP');
+    const table=el('table',null,$('analysis-table'));const tr=el('tr',null,el('thead',null,table));['攜帶物','傷害區間','先手','擊倒機率'].forEach(t=>el('th',t,tr));const body=el('tbody',null,table);rows.forEach(r=>{const row=el('tr',null,body,r.item===a.item?'current':'');[itemName(r.item),`${r.damageMin}–${r.damageMax}`,r.ownSpeed>r.enemySpeed?'先手':r.ownSpeed===r.enemySpeed?'同速':'後手',pct(r.koRate)].forEach(t=>el('td',t,row));});
+    $('apply-item').disabled=alternative===a.item;$('apply-item').textContent=`以${itemName(alternative)}重新對戰`;
+  }
+  $('preview-move').addEventListener('change',()=>{analysisMove=$('preview-move').value;renderAnalysis();});$('preview-item').addEventListener('change',()=>{alternative=$('preview-item').value;renderAnalysis();});$('apply-item').addEventListener('click',()=>{const t=copy(configs);t[0][battle.active[0]].item=alternative;start(t);});
+  function renderHistory(){const root=d.select('#battle-hp');root.selectAll('*').remove();const svg=root.append('svg').attr('viewBox','0 0 455 220').attr('role','img').attr('aria-label','雙方全隊剩餘 HP 百分比');const x=d.scale.linear().domain([0,Math.max(1,battle.turn)]).range([45,430]),y=d.scale.linear().domain([0,100]).range([178,18]);svg.append('g').attr('transform','translate(0,178)').call(d.svg.axis().scale(x).orient('bottom').ticks(Math.min(8,Math.max(1,battle.turn))).tickFormat(d.format('d')));svg.append('g').attr('transform','translate(45,0)').call(d.svg.axis().scale(y).orient('left').ticks(5).tickFormat(v=>`${v}%`));[0,1].forEach(s=>{const color=s?'#d56c3e':'#178c79';svg.append('path').datum(battle.history).attr('d',d.svg.line().x(v=>x(v.turn)).y(v=>y(v.hp[s]))).attr('fill','none').attr('stroke',color).attr('stroke-width',3);svg.selectAll(`.point-${s}`).data(battle.history).enter().append('circle').attr('cx',v=>x(v.turn)).attr('cy',v=>y(v.hp[s])).attr('r',3).attr('fill',color);svg.append('text').attr('x',s?250:55).attr('y',207).style('fill',color).text(s?'● 對手':'● 我方');});}
+  $('data-status').textContent=`${window.AC9_DATA?'劍盾本機資料':'示範資料'} · ${roster.length} 種可選寶可夢／型態 · 教學用簡化規則 · 無須 API Key`;
+  start();
 })();
