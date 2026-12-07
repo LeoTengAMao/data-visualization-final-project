@@ -1,0 +1,14 @@
+.battle-lab {margin:2rem 0;display:grid;gap:1rem}
+.team-editors {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.battle-member {display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:.5rem;padding:.75rem 0;border-bottom:1px solid rgba(140,160,180,.25)}
+.battle-moves {grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.battle-toolbar {display:flex;flex-wrap:wrap;align-items:flex-end;gap:1rem}
+.battle-toolbar label {flex:1;min-width:140px}
+.battle-toolbar select,.battle-toolbar input {display:block;width:100%;padding:.6rem;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink)}
+.battle-hp-row {display:grid;grid-template-columns:2fr 1fr auto;gap:.4rem;align-items:center;padding:.4rem 0;font-size:.85rem}
+.battle-hp-row progress {width:100%;accent-color:#51d6a2}
+.battle-log {max-height:260px;overflow:auto;padding-left:2rem;font-size:.9rem;line-height:1.6}
+#battle-hp svg,#battle-items svg {width:100%;max-width:550px;display:block;overflow:visible}
+#battle-hp text,#battle-items text {fill:currentColor;font-size:11px}
+#battle-hp .domain,#battle-hp .tick line {stroke:currentColor;fill:none;opacity:.45}
+@media(max-width:800px){.team-editors{grid-template-columns:1fr}.battle-hp-row{grid-template-columns:1.5fr 1fr auto}}

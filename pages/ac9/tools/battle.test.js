@@ -1,0 +1,12 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+global.window=global;
+require('../data/ac9-demo.js');require('../data/ac9-data.js');
+const E=require('../engine.js'),B=require('../battle-engine.js');
+const ids=[445,887,823,748,530,635];
+const teams=()=>[0,1].map(s=>ids.map((_,i)=>{const id=ids[(i+s)%6];return {id,item:'none',moves:E.byId(id).moves.filter(m=>E.moveById(m).power).slice(0,4)};}));
+const run=(t,seed)=>{const b=B.create(t,seed);while(!b.result)B.step(b,[B.ai(b,0),B.ai(b,1)]);return b;};
+test('actual snapshot 6v6, deterministic result, HP bounds and history',()=>{const t=teams(),a=run(t,42),b=run(t,42);assert.equal(a.turn,b.turn);assert.deepEqual(a.events,b.events);assert.ok(a.turn<=100);assert.equal(a.history.length,a.turn+1);assert.ok(a.teams.flat().every(p=>p.hp>=0&&p.hp<=p.maxHp));assert.ok(a.events.some(e=>e.type==='faint'));});
+test('reject invalid teams, duplicate moves and invalid action',()=>{const t=teams();assert.throws(()=>B.create([t[0],[]]));t[0][0].moves=[t[0][0].moves[0],t[0][0].moves[0]];assert.throws(()=>B.create(t));const b=B.create(teams());assert.throws(()=>B.step(b,[{kind:'switch',index:0},B.ai(b,1)]));});
+test('switches precede attack and forced replacement is free',()=>{const b=B.create(teams());B.step(b,[{kind:'switch',index:1},B.ai(b,1)]);assert.equal(b.active[0],1);assert.equal(b.events.find(e=>e.turn===1&&e.type==='switch').side,0);B.active(b,0).hp=0;const n=b.turn;B.step(b,[B.ai(b,0),B.ai(b,1)]);assert.equal(b.turn,n);assert.ok(B.active(b,0).hp>0);});
+test('Choice item locks current move and clearing switch resets lock',()=>{const t=teams();t[0][0].item='choice-scarf';const b=B.create(t);const a=B.ai(b,0);B.step(b,[a,{kind:'switch',index:1}]);assert.equal(b.teams[0][0].locked,a.move);assert.ok(B.actions(b,0).filter(x=>x.kind==='move').every(x=>x.move===a.move));B.step(b,[{kind:'switch',index:1},B.ai(b,1)]);assert.equal(b.teams[0][0].locked,null);});
+test('comparison includes all outcomes and is reproducible',()=>{const t=teams(),a=B.compare(t,['none','life-orb','leftovers'],42,20);assert.deepEqual(a,B.compare(t,['none','life-orb','leftovers'],42,20));assert.ok(a.every(r=>r.A+r.B+r.draw+r.limit===20));assert.equal(t[0][0].item,'none');});

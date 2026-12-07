@@ -25,7 +25,7 @@
     if(playing)return;
     try{
       if(typeof config.licensedBgmPath==='string'&&config.licensedBgmPath.trim()){
-        if(!audio){audio=new Audio(config.licensedBgmPath);audio.loop=true;audio.volume=.25;}
+        if(!audio){audio=new Audio(new URL(config.licensedBgmPath, new URL('../../', document.baseURI)));audio.loop=true;audio.volume=.25;}
         await audio.play();
       }else{
         const AudioCtx=window.AudioContext||window.webkitAudioContext;

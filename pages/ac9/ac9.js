@@ -45,7 +45,7 @@
     img.hidden=true;fb.hidden=false;
     img.onload=()=>{img.hidden=false;fb.hidden=true;};
     img.onerror=()=>{img.hidden=true;fb.hidden=false;};
-    img.src=`assets/images/pokemon/${id}.png`; // available after running starter-v2 setup --images-only
+    img.src=`../../assets/images/pokemon/${id}.png`; // available after running starter-v2 setup --images-only
   }
   function setOptions(select, values, selected, label) {
     select.innerHTML='';
@@ -124,7 +124,7 @@
       label.append(checkbox,fallback);
       if(item.id!=='none') {
         const picture=document.createElement('img');picture.className='item-picture';picture.alt='';
-        picture.loading='lazy';picture.src=`assets/images/items/${item.id}.png`;
+        picture.loading='lazy';picture.src=`../../assets/images/items/${item.id}.png`;
         picture.onload=()=>{fallback.hidden=true;};
         picture.onerror=()=>{picture.remove();fallback.hidden=false;};
         label.append(picture);
@@ -312,6 +312,6 @@
   }
   const label=$('data-status');
   if(window.AC9_DATA){label.textContent=`已載入本機劍盾資料：${D.roster.length.toLocaleString()} 個寶可夢／型態、${Object.keys(D.moves).length.toLocaleString()} 種招式；PokéAPI 道具資料 ${D.meta?.pokeapiItems ?? '—'} 筆，已建模 ${allItems.length} 種比較選項。僅已建模道具可進行計算。`;}
-  else{label.classList.add('demo');label.textContent='尚未產生 data/generated/ac9-data.js，目前使用六隻寶可夢的示範資料與人工整理的道具規則。請執行 python scripts/build_ac9_data.py。';}
+  else{label.classList.add('demo');label.textContent='尚未產生 AC9 資料，目前使用六隻寶可夢的示範資料與人工整理的道具規則。請執行 python pages/ac9/tools/build_ac9_data.py。';}
   renderControls(true);bind();renderAll();
 })();

@@ -1,6 +1,6 @@
 /* AC9 teaching-model engine. Pure and testable. Deliberately NOT an exact Gen8 damage simulator. */
 (function(root, factory) {
-  const demo = root.AC9_DEMO || (typeof module !== 'undefined' ? require('../../../data/demo/ac9-demo.js') : null);
+  const demo = root.AC9_DEMO || (typeof module !== 'undefined' ? require('./data/ac9-demo.js') : null);
   const data = root.AC9_DATA ? {
     ...root.AC9_DATA,
     items: (demo ? demo.items : root.AC9_DATA.items || []).map(item => ({
