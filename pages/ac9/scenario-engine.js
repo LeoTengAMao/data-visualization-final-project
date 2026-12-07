@@ -2,14 +2,19 @@
 (function(root){
   'use strict';
   const C=root.calc, data=root.AC9_DATA||root.AC9_DEMO, G=C.Generations.get(8);
-  const statKeys=['hp','atk','def','spa','spd','spe'], statNames={hp:'HP',atk:'攻擊',def:'防禦',spa:'特攻',spd:'特防',spe:'速度'};
+  const statKeys=['hp','atk','def','spa','spd','spe'], statNames={hp:'HP',atk:'物攻',def:'物防',spa:'特攻',spd:'特防',spe:'速度'};
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   const id=x=>C.toID(x), speciesMap=new Map(), itemMap=new Map([...G.items].map(x=>[x.id,x]));
   const roster=data.roster.filter(p=>{const s=G.species.get(id(p.en));if(!s)return false;speciesMap.set(p.id,s);return p.moves.some(m=>G.moves.get(id(m))?.category!=='Status'&&G.moves.get(id(m)));});
   const byId=n=>roster.find(p=>p.id===Number(n));
   const metaById=new Map(Object.entries(data.itemMeta||{}).map(([k,v])=>[id(k),v])),knownById=new Map((root.AC9_DEMO?.items||[]).map(v=>[id(v.id),v]));
-  const items=[{id:'',name:'不攜帶',en:''},...Array.from(itemMap.values(),v=>({id:v.id,name:metaById.get(v.id)?.name||knownById.get(v.id)?.name||v.name,en:v.name}))];
+  const effects=root.AC9_EFFECTS||{abilities:{},items:{}};
+  const effectKey=k=>k==='leek'?'stick':k==='prettyfeather'?'prettywing':effects.items[k+'held']?k+'held':k;
+  const items=[{id:'',name:'不攜帶',en:''},...Array.from(itemMap.values(),v=>({id:v.id,name:metaById.get(effectKey(v.id))?.name||knownById.get(v.id)?.name||v.name,en:v.name}))];
   const itemById=x=>items.find(v=>v.id===x);
+  const abilitySummary={roughskin:'受到接觸招式時，使攻擊方損失最大 HP 的 1/8。',clearbody:'防止其他寶可夢的招式或特性降低自身能力階級。',intimidate:'出場時使對手的物攻降低 1 階。',levitate:'免疫地面屬性招式；重力等效果可解除此免疫。',hugepower:'物攻能力值加倍。',purepower:'物攻能力值加倍。',adaptability:'屬性一致加成由 1.5 倍提升為 2 倍。',multiscale:'滿 HP 時受到的招式傷害減半。',technician:'威力不超過 60 的招式威力提升 50%。',blaze:'HP 不高於 1/3 時，火屬性招式威力提升 50%。',torrent:'HP 不高於 1/3 時，水屬性招式威力提升 50%。',overgrow:'HP 不高於 1/3 時，草屬性招式威力提升 50%。',guts:'自身有異常狀態時物攻提升 50%，並不受灼傷的物理傷害削弱。',sturdy:'滿 HP 時通常可承受一次會倒下的攻擊並留下 1 HP。原始傷害圖不模擬保命判定。',infiltrator:'招式可無視對手的反射壁、光牆、極光幕及替身等部分防護。',regenerator:'換下時回復最大 HP 的 1/3；本頁不模擬換人。'};
+  function abilityInfo(name){const key=id(name),meta=effects.abilities[key];return {name:meta?.name||name,description:abilitySummary[key]||meta?.text||'目前資料未收錄此特性的效果說明。',detail:meta?.detail||'',source:abilitySummary[key]?'戰鬥效果摘要':meta?.text?(meta.gen8?'劍盾遊戲說明':'一般資料說明'):'未收錄',language:abilitySummary[key]?'zh':meta?.language||''};}
+  function itemEffect(k){if(!k)return {description:'未攜帶道具，不會獲得攜帶物的額外效果。',detail:'',source:'基準',language:'zh'};const key=effectKey(k),meta=effects.items[key],known=knownById.get(k),fallback=metaById.get(key)?.description;return {description:known?.rule?`${known.rule}。${known.risk||''}`:meta?.text||fallback||'目前資料未收錄此道具的效果；不保證可於《劍／盾》合法使用。',detail:fallback||'',source:known?.rule?'戰鬥效果摘要':meta?.text?(meta.gen8?'劍盾遊戲說明':'一般資料說明'):fallback?'一般英文資料':'未收錄',language:known?.rule?'zh':meta?.language||(fallback?'en':'')};}
   const abilitiesFor=p=>{const s=speciesMap.get(p.id),names=[...new Set([...(p.abilities||[]),...Object.values(s.abilities||{})].map(x=>G.abilities.get(id(x))?.name).filter(Boolean))];return names.length?names:['No Ability'];};
   const movesFor=p=>p.moves.map(k=>({id:k,info:data.moves[k],calc:G.moves.get(id(k))})).filter(x=>x.calc&&x.calc.category!=='Status');
   const natures=[...G.natures].map(n=>n.name);
@@ -33,6 +38,8 @@
     return {dist,min:range[0],max:range[1],mean:dist.reduce((s,r)=>s+r.damage*r.prob,0),hp:defender.curHP(),maxHp:defender.maxHP(),attackerHp:attacker.curHP(),attackerMaxHp:attacker.maxHP(),threshold:chance(dist,defender.curHP()),move:result.move,attackerSpeed:result.attacker.stats.spe,defenderSpeed:result.defender.stats.spe,desc:result.rawDesc,baseAccuracy:data.moves[a.move]?.accuracy??null};
   }
   function variations(state,itemIds){return [...new Set(itemIds)].filter(x=>itemById(x)).map(item=>{const next=structuredClone(state);next.sides[next.attacker].item=item;return {item,...analyze(next)};});}
-  function stages(state){const a=state.sides[state.attacker],b=state.sides[1-state.attacker],category=G.moves.get(id(a.move)).category,atk=category==='Physical'?'atk':'spa',def=category==='Physical'?'def':'spd';const values=v=>[...new Set([-6,-4,-2,0,2,4,6,v])].sort((x,y)=>x-y);const xs=values(a.boosts[atk]),ys=values(b.boosts[def]),cells=[];for(const y of ys)for(const x of xs){const s=structuredClone(state);s.sides[s.attacker].boosts[atk]=x;s.sides[1-s.attacker].boosts[def]=y;const r=analyze(s);cells.push({x,y,threshold:r.threshold,mean:r.mean});}return {xs,ys,cells,atk,def};}
-  root.AC9Scenario={G,C,roster,byId,items,itemById,abilitiesFor,movesFor,natures,defaultSide,defaults,statKeys,statNames,pokemon,analyze,chance,variations,stages,pmf};
+  function statPair(state,move=G.moves.get(id(state.sides[state.attacker].move))){const physical=move.category==='Physical';return {category:physical?'物理':'特殊',atk:move.overrideOffensiveStat||(physical?'atk':'spa'),def:move.overrideDefensiveStat||(physical?'def':'spd'),atkSide:move.overrideOffensivePokemon==='target'?1-state.attacker:state.attacker,defSide:move.overrideDefensivePokemon==='source'?state.attacker:1-state.attacker};}
+  function stagedStat(s,key,raw){if(key==='hp')return {value:raw,stage:0};const stage=clamp(Number(s.boosts[key])+Number(s.passed[key]),-6,6);return {stage,value:Math.max(1,Math.floor(raw*(stage>=0?(2+stage)/2:2/(2-stage))))};}
+  function stages(state,move){const pair=statPair(state,move),{atk,def,atkSide,defSide}=pair,a=state.sides[atkSide],b=state.sides[defSide];const values=v=>[...new Set([-6,-4,-2,0,2,4,6,v])].sort((x,y)=>x-y);const xs=values(a.boosts[atk]),ys=values(b.boosts[def]),cells=[];for(const y of ys)for(const x of xs){const s=structuredClone(state);s.sides[atkSide].boosts[atk]=x;s.sides[defSide].boosts[def]=y;const r=analyze(s);cells.push({x,y,threshold:r.threshold,mean:r.mean});}return {xs,ys,cells,...pair};}
+  root.AC9Scenario={G,C,roster,byId,items,itemById,itemEffect,abilityInfo,abilitiesFor,movesFor,natures,defaultSide,defaults,statKeys,statNames,statPair,stagedStat,pokemon,analyze,chance,variations,stages,pmf};
 })(typeof window!=='undefined'?window:globalThis);
