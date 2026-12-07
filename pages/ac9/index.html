@@ -1,47 +1,22 @@
 <!doctype html>
-<html lang="zh-Hant">
-<head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AC9 · 6v6 戰術實驗室 | VisualDex</title>
-  <meta name="description" content="Gen 8 教學用單打戰術模擬，結合即時道具與隊伍分析。">
-  <link rel="stylesheet" href="ac9.css">
-</head>
-<body>
-  <header class="site-header"><div class="shell nav"><a class="brand" href="../../index.html"><span class="brand-mark">VD</span> Pokémon <b>VisualDex</b></a><span class="nav-tag">AC9 / BATTLE LAB</span><div class="nav-actions"><a href="../../index.html#modules">所有模組</a><button id="ac9-music-toggle" type="button" class="subtle" aria-pressed="false">♫ 播放 BGM</button></div></div></header>
-  <main class="shell">
-    <section class="intro"><div><p class="eyebrow">GEN 8 · 6v6 SINGLES</p><h1>戰術實驗室<span>每一次出招，都是選擇。</span></h1><p>與 AI 進行單打對戰，從同一回合的傷害、速度與道具風險中找出最佳策略。</p></div><div class="intro-actions"><button id="battle-start" class="primary" type="button">↻ 重新對戰</button><button id="edit-open" class="subtle" type="button" aria-controls="team-editor" aria-expanded="false">編輯隊伍</button></div></section>
-    <p id="ac9-music-hint" class="music-hint" hidden>瀏覽器需要一次操作才能播放音樂。 <button id="ac9-music-unlock" type="button">播放</button></p>
-    <div id="data-status" class="data-status"></div>
-    <section id="team-editor" class="panel editor" hidden aria-label="隊伍編輯">
-      <div class="panel-title"><div><p class="eyebrow">CUSTOMIZE</p><h2>自訂隊伍</h2><p>只編輯你想調整的成員。選完即可用新隊伍開始一場對戰。</p></div><button id="edit-close" class="subtle" type="button">關閉</button></div>
-      <div class="editor-controls"><label>隊伍<select id="edit-side"><option value="0">我方</option><option value="1">對手</option></select></label><label>位置<select id="edit-slot"></select></label><label>搜尋寶可夢<input id="species-search" type="search" placeholder="中文 / 英文 / 編號"></label><label>寶可夢<select id="edit-species"></select></label><label>攜帶物<select id="edit-item"></select></label><div id="edit-moves" class="editor-moves"></div></div>
-      <div class="editor-footer"><label>亂數種子<input id="battle-seed" type="number" min="0" max="4294967295" value="42"></label><button id="edit-default" class="subtle" type="button">還原預設隊伍</button><button id="edit-start" class="primary" type="button">套用並重新對戰</button></div><p id="edit-status" role="status"></p>
-    </section>
-    <div class="workspace">
-      <section class="panel battle-panel" aria-labelledby="battle-title">
-        <div class="panel-title"><div><p class="eyebrow">01 / LIVE BATTLE</p><h2 id="battle-title">對戰場地</h2></div><span id="battle-status" class="badge" role="status" aria-live="polite"></span></div>
-        <div id="battle-field" class="arena"></div>
-        <div id="bench" class="bench"></div>
-        <div class="action-heading"><h3 id="action-title">選擇招式</h3><span id="enemy-action" class="muted"></span></div>
-        <p id="action-hint" class="hint"></p><div id="battle-actions" class="action-grid" aria-label="可用行動"></div>
-        <div id="switch-actions" class="switch-actions" aria-label="換人選擇"></div>
-      </section>
-      <aside class="panel analysis-panel" aria-labelledby="analysis-title">
-        <div class="panel-title"><div><p class="eyebrow">02 / LIVE STRATEGY</p><h2 id="analysis-title">當前回合 · 道具分析</h2></div><span class="badge green">即時連動</span></div>
-        <p id="analysis-context" class="hint"></p>
-        <div id="analysis-controls" class="analysis-controls"><label>預覽招式<select id="preview-move"></select></label><label>想比較的道具<select id="preview-item"></select></label></div>
-        <div id="analysis-summary" class="recommendation" role="status"></div>
-        <div id="battle-items" class="chart" aria-label="道具的回合預期傷害與自身 HP 比較"></div>
-        <div id="analysis-table" class="analysis-table"></div>
-        <p class="hint">以當前雙方出場成員及 HP 為基準，每個道具使用同一組種子試算 32 次下一回合；對手淨減 HP 已計入回復（負數表示淨回復）。傷害區間不含命中與出手先後。替換道具純屬假設，不會改變進行中的戰鬥。</p>
-        <button id="apply-item" type="button" class="subtle full" disabled>以比較道具重新對戰</button>
-      </aside>
-      <section class="panel history-panel"><div class="panel-title"><div><p class="eyebrow">03 / TEAM HISTORY</p><h2>雙方全隊 HP</h2></div><span class="muted">每回合更新</span></div><div id="battle-hp" class="chart"></div></section>
-      <section class="panel log-panel"><div class="panel-title"><div><p class="eyebrow">04 / EVENT LOG</p><h2>戰鬥紀錄</h2></div><span id="event-count" class="muted"></span></div><ol id="battle-log" class="battle-log" aria-live="polite"></ol></section>
-    </div>
-    <details class="rules panel"><summary>模型限制與資料來源</summary><p>教學近似模型，並非完整 Pokémon Showdown 或正式 Gen 8 規則。所有成員 Lv.50、IV 31、EV 0、中性性格；以基礎命中率、速度及 16 檔傷害計算單次攻擊。不含 PP、招式優先度、特性、天氣、場地、狀態、暴擊、極巨化、招式副作用及完整合法性檢查。AI 選擇最大預期傷害，倒下後依隊伍順序換人。</p><p>資料：<a href="https://pokeapi.co/docs/v2">PokéAPI</a>、<a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a>。<a href="README.md">詳細說明</a></p></details>
-  </main>
-  <footer class="shell">VisualDex AC9 · Gen 8 教學專案 · 靜態離線模型</footer>
-  <script src="../../vendor/d3.v3.min.js"></script><script src="data/ac9-demo.js"></script><script src="data/ac9-data.js"></script><script src="engine.js"></script><script src="battle-engine.js"></script><script src="battle.js"></script><script src="../../js/home-config.js"></script><script src="music.js"></script>
-</body>
-</html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AC9 · 戰鬥情形分析 | VisualDex</title><meta name="description" content="自訂 Pokémon Gen 8 的單一攻守情境，探索傷害、HP 門檻、道具及能力階級。"><link rel="stylesheet" href="ac9.css"></head>
+<body><header class="site-header"><div class="shell nav"><a class="brand" href="../../index.html"><span class="mark">VD</span> Pokémon <b>VisualDex</b></a><span class="tag">AC9 / SCENARIO ANALYSIS</span><div class="nav-actions"><a href="../../index.html#modules">所有模組</a><button id="ac9-music-toggle" class="button subtle" type="button" aria-pressed="false">♫ 播放 BGM</button></div></div></header>
+<main class="shell"><section class="hero"><div><span class="eyebrow">GEN 8 · SWORD / SHIELD · SINGLE TURN</span><h1>戰鬥情形分析</h1><p>設定雙方能力、招式與戰場條件，研究同一個關鍵回合中，什麼因素改變傷害與存活。</p></div><button id="reset" type="button" class="button primary">↺ 重設情境</button></section>
+<p id="ac9-music-hint" class="small" hidden>瀏覽器需要一次操作才能播放音樂。 <button id="ac9-music-unlock" type="button">播放</button></p>
+<div class="resource-line"><span id="data-status"></span><span class="engine-badge">Smogon Gen 8 傷害計算器 · 離線</span></div>
+<section class="setup" aria-labelledby="setup-title"><div class="heading"><div><span class="eyebrow">01 / DEFINE THE TURN</span><h2 id="setup-title">建立攻守情境</h2></div><div class="role-switch" role="group" aria-label="設定攻擊方向"><button id="attack-a" type="button" aria-pressed="true">我方攻擊 →</button><button id="attack-b" type="button" aria-pressed="false">← 對方攻擊</button></div></div>
+<div class="side-grid" id="sides"></div>
+<section class="panel field-panel"><div class="heading"><div><span class="eyebrow">SHARED CONDITIONS</span><h3>戰場與持續效果</h3></div><span class="small">共用場地；牆、接棒與順風分別設定於兩位寶可夢</span></div><div class="field-controls"><label>天氣<select id="weather"></select></label><label>場地<select id="terrain"></select></label><div class="checks" id="global-checks"></div></div></section>
+</section>
+<div class="heading result-heading"><div><span class="eyebrow">02 / LINKED ANALYTICS</span><h2>單回合戰術分析</h2></div><span id="context" class="context"></span></div>
+<div id="error" class="error" role="alert" hidden></div><section id="metrics" class="metrics" aria-live="polite"></section>
+<p class="notice">以下皆以選定招式成功命中、指定命中段數為條件，顯示原始傷害及 HP 門檻；不等於真正擊倒率（氣勢披帶、結實、回合末回復、連續回合與命中機率不在此模型中）。</p>
+<section id="charts" class="chart-grid">
+  <article class="panel chart-card"><div class="heading"><div><span class="eyebrow">VIEW 01 / DISTRIBUTION</span><h3>傷害機率分布</h3></div><span class="tag-pill">隨機傷害</span></div><p class="small">每柱為成功命中時的傷害機率；橘色表示達到目前 HP。點柱可調整防守方 HP 門檻。</p><div id="damage-chart" class="chart"></div></article>
+  <article class="panel chart-card"><div class="heading"><div><span class="eyebrow">VIEW 02 / RISK</span><h3>HP 門檻與存活風險</h3></div><span class="tag-pill">HP 臨界值</span></div><p class="small">橫軸為防守方目前 HP；縱軸為傷害足以達到該 HP 的機率。點曲線區改變 HP。</p><div id="risk-chart" class="chart"></div></article>
+  <article class="panel chart-card"><div class="heading"><div><span class="eyebrow">VIEW 03 / ITEMS</span><h3>攜帶物戰術比較</h3></div><span class="tag-pill">WHAT-IF</span></div><label class="comparison">額外比較道具<select id="comparison-item"></select></label><p class="small">固定招式、雙方及場地，色條為傷害範圍。點選任一道具直接套用到攻擊方。</p><div id="item-chart" class="chart"></div></article>
+  <article class="panel chart-card"><div class="heading"><div><span class="eyebrow">VIEW 04 / SENSITIVITY</span><h3>能力階級敏感度熱圖</h3></div><span class="tag-pill">階級 × 階級</span></div><p class="small" id="heat-caption">比較攻擊方與防守方的能力階級，接棒階級保持不變。點任一格套用情境。</p><div id="heat-chart" class="chart"></div></article>
+</section>
+<details class="panel limitations"><summary>資料來源與模型限制</summary><p>使用本機 @smogon/calc 0.12.0（第八世代）計算傷害，PokéAPI 劍盾快照提供可選物種、招式與中文名稱。能力階級為本回合設定與接棒設定相加後限制在 −6 至 +6。技能與道具的合法性、條件式特性觸發、出招優先度、極巨化、狀態變化、連續回合與命中判定不在本頁的完整模擬範圍內；特殊招式可能需要其他條件。</p><p><a href="https://github.com/smogon/damage-calc">Smogon Damage Calculator</a> · <a href="https://pokeapi.co/docs/v2">PokéAPI</a> · <a href="README.md">AC9 詳細說明</a></p></details>
+</main><footer class="shell">VisualDex · AC9 戰鬥情形分析 · Gen 8 · 教學用單回合分析</footer>
+<script src="../../vendor/d3.v3.min.js"></script><script src="data/ac9-demo.js"></script><script src="data/ac9-data.js"></script><script src="vendor/smogon-data.min.js"></script><script src="vendor/smogon-calc.min.js"></script><script src="scenario-engine.js"></script><script src="scenario.js"></script><script src="../../js/home-config.js"></script><script src="music.js"></script></body></html>
