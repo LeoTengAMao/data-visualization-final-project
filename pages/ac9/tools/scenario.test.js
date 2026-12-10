@@ -12,3 +12,25 @@ test('all listed species and distinct moves calculate finite distributions match
 test('ability and item effect descriptions are offline and explicit about missing data',()=>{assert.equal(S.abilityInfo('Rough Skin').name,'粗糙皮膚');assert.match(S.abilityInfo('Rough Skin').description,/1\/8/);assert.match(S.abilityInfo('Sand Veil').description,/沙暴/);assert.match(S.itemEffect('choicescarf').description,/1.5/);assert.match(S.itemEffect('').description,/未攜帶/);assert.equal(S.itemEffect('unknown').source,'未收錄');assert.equal(S.itemEffect('leek').language,'zh');});
 test('every selectable species ability has a description and unavailable item data is identified',()=>{const abilities=new Set(S.roster.flatMap(S.abilitiesFor));assert.ok(abilities.size>200);for(const a of abilities)assert.notEqual(S.abilityInfo(a).source,'未收錄',a);assert.ok(S.items.filter(x=>S.itemEffect(x.id).source!=='未收錄').length>500);});
 test('physical, special and override moves select the correct stat pair',()=>{const s=state();assert.deepEqual(S.statPair(s),{category:'物理',atk:'atk',def:'def',atkSide:0,defSide:1});s.sides[0].move='fire-blast';assert.deepEqual(S.statPair(s),{category:'特殊',atk:'spa',def:'spd',atkSide:0,defSide:1});s.sides[0].move='body-press';assert.equal(S.statPair(s).atk,'def');s.sides[0].move='foul-play';assert.equal(S.statPair(s).atkSide,1);s.sides[0].move='psyshock';assert.equal(S.statPair(s).def,'def');const a=s.sides[0];a.boosts.atk=2;a.passed.atk=-1;assert.deepEqual(S.stagedStat(a,'atk',100),{stage:1,value:150});});
+test('Focus Sash, Sturdy, misses and repeated attacks preserve probability',()=>{
+  const s=state();s.sides[0].item='choiceband';s.sides[1].item='focussash';
+  const sash=S.simulateTurns(s,3,50).history;
+  assert.deepEqual(sash.map(t=>t.ko),[0,0,.25,.5]);
+  assert.equal(S.simulateTurns(s,1,100).history[1].meanHp,1);
+  s.magicRoom=true;assert.ok(S.simulateTurns(s,1,100).history[1].ko>0);
+  s.magicRoom=false;s.sides[1].item='';s.sides[1].ability='Sturdy';
+  assert.equal(S.simulateTurns(s,1,100).history[1].ko,0);
+  s.sides[0].ability='Mold Breaker';assert.equal(S.simulateTurns(s,1,100).history[1].ko,1);
+});
+test('missed attacks still allow recovery; recovery is capped and never revives',()=>{
+  const s=state();s.sides[1].hp=50;s.sides[1].item='leftovers';s.terrain='Grassy';
+  const result=S.simulateTurns(s,5,0),starting=result.history[0].meanHp;
+  assert.equal(result.recovery,20);assert.equal(result.history[1].meanHp,starting+20);
+  assert.equal(result.history[5].meanHp,S.analyze(s).maxHp);
+  assert.equal(S.simulateTurns(s,2,100).history[2].meanHp,0);
+});
+test('multi-hit damage can KO after the first hit triggers Focus Sash',()=>{
+  const s=state();s.sides[1].item='focussash';
+  const initial={...S.analyze(s),hitRolls:[[200],[200]]};
+  assert.equal(S.simulateTurns(s,1,100,initial).history[1].ko,1);
+});

@@ -10,10 +10,10 @@
 </section>
 <div class="heading result-heading"><div><span class="eyebrow">02 / LINKED ANALYTICS</span><h2>單回合戰術分析</h2></div><div class="result-controls"><span id="context" class="context"></span><label class="motion-toggle"><input id="chart-motion" type="checkbox" checked> 圖表動畫</label></div></div>
 <div id="error" class="error" role="alert" hidden></div><section id="metrics" class="metrics" aria-live="polite"></section>
-<p class="notice">以下皆以選定招式成功命中、指定命中段數為條件，顯示原始傷害及 HP 門檻；不等於真正擊倒率（氣勢披帶、結實、回合末回復、連續回合與命中機率不在此模型中）。</p>
+<p class="notice">傷害條與熱圖顯示成功命中後的原始傷害。回合擊倒率另外計入命中、氣勢披帶、結實與支援的回合末回復。每回合重複同一招式，守方不反擊，場地及其他設定維持固定。</p>
 <section id="charts" class="chart-grid">
   <article class="panel chart-card"><div class="heading"><div><span class="eyebrow">VIEW 01 / DAMAGE OUTCOME</span><h3>傷害區間與剩餘 HP</h3></div><span class="tag-pill">3 種傷害情形</span></div><p class="small">比較最低、平均及最高傷害後的剩餘血量；平均列以平均傷害試算。點擊任一列可將防守方 HP 設為該傷害門檻。</p><div id="damage-chart" class="chart"></div></article>
-  <article class="panel chart-card"><div class="heading"><div><span class="eyebrow">VIEW 02 / RISK</span><h3>HP 門檻與存活風險</h3></div><span class="tag-pill">HP 臨界值</span></div><p class="small">橫軸為防守方目前 HP；縱軸為傷害足以達到該 HP 的機率。點曲線區改變 HP。</p><div id="risk-chart" class="chart"></div></article>
+  <article class="panel chart-card"><div class="heading"><div><span class="eyebrow">VIEW 02 / RISK</span><h3>連續回合擊倒率</h3></div></div><div class="field-controls"><label>模擬回合<select id="turn-count"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label><label>有效命中率 %<input id="accuracy-override" type="number" min="0" max="100" step="any" placeholder="自動"></label></div><p id="turn-summary" class="small" aria-live="polite"></p><div id="risk-chart" class="chart"></div></article>
   <article class="panel chart-card"><div class="heading"><div><span class="eyebrow">VIEW 03 / ITEMS</span><h3>攜帶物戰術比較</h3></div><span class="tag-pill">WHAT-IF</span></div><label class="comparison">額外比較道具<select id="comparison-item"></select></label><p class="small">固定招式、雙方及場地，色條為傷害範圍。點選任一道具直接套用到攻擊方。</p><div id="item-chart" class="chart"></div></article>
   <article class="panel chart-card"><div class="heading"><div><span class="eyebrow">VIEW 04 / SENSITIVITY</span><h3>能力階級敏感度熱圖</h3></div><span class="tag-pill">階級 × 階級</span></div><p class="small" id="heat-caption">比較攻擊方與防守方的能力階級，接棒階級保持不變。點任一格套用情境。</p><div id="heat-chart" class="chart"></div></article>
 </section>
