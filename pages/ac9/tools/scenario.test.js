@@ -34,3 +34,13 @@ test('multi-hit damage can KO after the first hit triggers Focus Sash',()=>{
   const initial={...S.analyze(s),hitRolls:[[200],[200]]};
   assert.equal(S.simulateTurns(s,1,100,initial).history[1].ko,1);
 });
+test('Sand Veil applies only in sandstorm and respects bypasses and manual accuracy',()=>{
+  const s=state();s.sides[1].ability='Sand Veil';
+  assert.equal(S.simulateTurns(s,1).accuracy,1);
+  s.weather='Sand';assert.equal(S.simulateTurns(s,1).accuracy,.8);
+  assert.equal(S.simulateTurns(s,1,60).accuracy,.6);
+  s.sides[0].ability='Mold Breaker';assert.equal(S.simulateTurns(s,1).accuracy,1);
+  s.sides[0].ability='No Guard';assert.equal(S.simulateTurns(s,1).accuracy,1);
+  s.sides[0].ability='Rough Skin';s.sides[1].ability='Snow Cloak';s.weather='Hail';
+  assert.equal(S.simulateTurns(s,1).accuracy,.8);
+});

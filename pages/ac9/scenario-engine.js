@@ -58,13 +58,18 @@
     }
     let defaultAccuracy=initial.baseAccuracy??100;
     const moveId=id(attacker.move);
+    const rainPerfect=!weatherSuppressed&&state.weather==='Rain'&&['thunder','hurricane'].includes(moveId);
+    const hailPerfect=!weatherSuppressed&&state.weather==='Hail'&&moveId==='blizzard';
+    const alwaysHits=rainPerfect||hailPerfect||['aerialace','aurasphere','clearsmog','disarmingvoice','feintattack','magicalleaf','magnetbomb','shadowpunch','shockwave','smartstrike','swift','vitalthrow'].includes(moveId);
+    const noGuard=!suppressed&&(attackAbility==='noguard'||ability==='noguard');
+    const weatherEvasion=!weatherSuppressed&&!ignoresAbility&&(
+      ability==='sandveil'&&state.weather==='Sand'||ability==='snowcloak'&&state.weather==='Hail');
     if(!weatherSuppressed&&['thunder','hurricane'].includes(moveId)) {
-      if(state.weather==='Rain')defaultAccuracy=100;
       if(state.weather==='Sun')defaultAccuracy=50;
     }
-    if(!weatherSuppressed&&moveId==='blizzard'&&state.weather==='Hail')defaultAccuracy=100;
     if(state.gravity)defaultAccuracy*=5/3;
-    if(!suppressed&&(attackAbility==='noguard'||ability==='noguard'))defaultAccuracy=100;
+    if(weatherEvasion)defaultAccuracy*=0.8;
+    if(alwaysHits||noGuard)defaultAccuracy=100;
     const accuracy=clamp((accuracyOverride??defaultAccuracy)/100,0,1);
     const encode=(hp,used)=>hp*2+Number(used);
     const initialKey=encode(initial.hp,false), rollsCache=new Map();
