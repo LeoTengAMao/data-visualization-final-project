@@ -2,7 +2,7 @@
 """Create a small, fully offline Gen8 AC9 snapshot from the Starter PokéAPI CSV bundle.
 
 Reads data/generated/pokemon-data.js (never edits it) and writes
-  data/generated/ac9-data.js (standalone; no runtime fetch or server needed).
+  pages/ac9/data/ac9-data.js (standalone; no runtime fetch or server needed).
 The supplied move data is factual, but the browser's battle math remains an
 explicitly simplified instructional approximation, not a legality/damage engine.
 """
@@ -189,11 +189,11 @@ def build(source):
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('project', nargs='?', type=Path, default=Path(__file__).resolve().parents[1])
+    ap.add_argument('project', nargs='?', type=Path, default=Path(__file__).resolve().parents[3])
     ns=ap.parse_args()
     folder=ns.project.resolve()
     inp=folder/'data/generated/pokemon-data.js'
-    dest=folder/'data/generated/ac9-data.js'
+    dest=folder/'pages/ac9/data/ac9-data.js'
     if not inp.is_file():
         raise SystemExit(f'ERROR: missing {inp}. Run python scripts/setup.py first.')
     result=build(inp)
