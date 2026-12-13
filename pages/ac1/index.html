@@ -18,44 +18,60 @@
     <section class="hero">
       <p class="eyebrow">AC1 · STAT &amp; ROLE EXPLORER · OFFLINE</p>
       <h1>戰鬥定位與<span>能力分析</span></h1>
-      <p>依種族值算出每隻寶可夢的戰鬥定位。先用左側條件縮小範圍，在散佈圖或平行座標中找出候選，點選最多 3 隻加入右側比較。</p>
+      <p>依種族值算出每隻寶可夢的戰鬥定位。先用上方條件縮小範圍，在散佈圖或平行座標中找出候選，點選最多 3 隻加入下方比較。</p>
     </section>
 
     <p id="ac1-status" class="status" role="status">正在載入本機資料…</p>
 
     <div class="layout">
-      <aside class="card filters" aria-label="篩選條件">
-        <div class="card-head"><span class="kicker">01</span><h2>篩選條件</h2></div>
-        <label for="f-search">搜尋（中文／英文／編號）</label>
-        <div class="search-wrap">
-          <input id="f-search" type="search" placeholder="例如：卡、皮卡丘、garchomp、25" autocomplete="off"
-            role="combobox" aria-expanded="false" aria-controls="f-suggest-list" aria-autocomplete="list">
-          <div id="f-suggest" class="suggest" hidden><p class="suggest-head"></p><ul id="f-suggest-list" role="listbox"></ul></div>
+      <section class="card filters" aria-label="篩選條件">
+        <div class="card-head">
+          <span class="kicker">01</span><h2>篩選條件</h2>
+          <p id="f-count" class="count"></p>
+          <button id="f-reset" class="btn-outline small" type="button">↺ 重設全部條件</button>
         </div>
-        <label for="f-type">屬性</label>
-        <select id="f-type"><option value="">全部屬性</option></select>
-        <label for="f-gen">世代</label>
-        <select id="f-gen"><option value="">全部世代</option></select>
-        <label for="f-legend">傳說／幻之寶可夢</label>
-        <select id="f-legend">
-          <option value="all">全部</option>
-          <option value="exclude">排除傳說與幻之</option>
-          <option value="only">只看傳說與幻之</option>
-        </select>
-        <label class="check"><input id="f-final" type="checkbox" checked> 只看最終進化型</label>
-        <fieldset class="roles">
-          <legend>戰鬥定位</legend>
-          <div id="f-roles"></div>
-        </fieldset>
-        <p id="f-count" class="count"></p>
-        <button id="f-reset" class="btn-outline" type="button">↺ 重設全部條件</button>
-        <details class="method">
-          <summary>戰鬥定位怎麼算？</summary>
-          <p>以所有寶可夢（預設型態）為母體，先算出四個分數：物理＝攻擊、特殊＝特攻、防禦＝HP、防禦、特防的平均、高速＝速度。每個分數再標準化（z-score），取最高者為該寶可夢的定位。標準化讓「三項平均」和「單一項目」可以公平比較。</p>
-        </details>
-      </aside>
+        <div class="filter-grid">
+          <div class="field field-search">
+            <label for="f-search">搜尋（中文／英文／編號）</label>
+            <div class="search-wrap">
+              <input id="f-search" type="search" placeholder="例如：卡、皮卡丘、garchomp、25" autocomplete="off"
+                role="combobox" aria-expanded="false" aria-controls="f-suggest-list" aria-autocomplete="list">
+              <div id="f-suggest" class="suggest" hidden><p class="suggest-head"></p><ul id="f-suggest-list" role="listbox"></ul></div>
+            </div>
+          </div>
+          <div class="field">
+            <label for="f-type">屬性</label>
+            <select id="f-type"><option value="">全部屬性</option></select>
+          </div>
+          <div class="field">
+            <label for="f-gen">世代</label>
+            <select id="f-gen"><option value="">全部世代</option></select>
+          </div>
+          <div class="field">
+            <label for="f-legend">傳說／幻之寶可夢</label>
+            <select id="f-legend">
+              <option value="all">全部</option>
+              <option value="exclude">排除傳說與幻之</option>
+              <option value="only">只看傳說與幻之</option>
+            </select>
+          </div>
+          <div class="field field-final">
+            <label class="check"><input id="f-final" type="checkbox" checked> 只看最終進化型</label>
+          </div>
+        </div>
+        <div class="filter-foot">
+          <fieldset class="roles">
+            <legend>戰鬥定位</legend>
+            <div id="f-roles"></div>
+          </fieldset>
+          <details class="method">
+            <summary>戰鬥定位怎麼算？</summary>
+            <p>以所有寶可夢（預設型態）為母體，先算出四個分數：物理＝攻擊、特殊＝特攻、防禦＝HP、防禦、特防的平均、高速＝速度。每個分數再標準化（z-score），取最高者為該寶可夢的定位。標準化讓「三項平均」和「單一項目」可以公平比較。</p>
+          </details>
+        </div>
+      </section>
 
-      <section class="main-col">
+      <div class="chart-row">
         <article class="card">
           <div class="card-head">
             <span class="kicker">02</span><h2>能力分布散佈圖</h2>
@@ -76,14 +92,16 @@
           <p class="hint">每條線是一隻寶可夢。在任一條軸上拖曳可框選範圍，多條軸的框選會同時成立。</p>
           <div id="pcp" class="chart"></div>
         </article>
-      </section>
+      </div>
 
-      <aside class="card compare" aria-label="比較">
+      <section class="card compare" aria-label="比較">
         <div class="card-head"><span class="kicker">04</span><h2>候選比較</h2></div>
-        <div id="compare-list" class="compare-list"></div>
-        <div id="radar" class="chart"></div>
-        <div id="bars" class="chart"></div>
-      </aside>
+        <div class="compare-grid">
+          <div id="compare-list" class="compare-list"></div>
+          <div class="compare-panel"><h3>能力雷達圖</h3><div id="radar" class="chart"></div></div>
+          <div class="compare-panel"><h3>種族值長條圖</h3><div id="bars" class="chart"></div></div>
+        </div>
+      </section>
     </div>
   </main>
 
