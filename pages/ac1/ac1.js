@@ -349,7 +349,7 @@
   }
 
   // ---------- 平行座標 ----------
-  const PC = { W: 760, H: 330, m: { t: 30, r: 26, b: 14, l: 26 } };
+  const PC = { W: 760, H: 430, m: { t: 30, r: 26, b: 14, l: 26 } };
   PC.w = PC.W - PC.m.l - PC.m.r;
   PC.h = PC.H - PC.m.t - PC.m.b;
   let pc = {};
