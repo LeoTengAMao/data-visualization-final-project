@@ -44,3 +44,31 @@ test('Sand Veil applies only in sandstorm and respects bypasses and manual accur
   s.sides[0].ability='Rough Skin';s.sides[1].ability='Snow Cloak';s.weather='Hail';
   assert.equal(S.simulateTurns(s,1).accuracy,.8);
 });
+
+test('Gible egg moves survive two evolutions and can be calculated', () => {
+  for (const id of [443, 444, 445]) {
+    const p = S.byId(id);
+    assert.ok(S.movesFor(p).some(m => m.id === 'metal-claw'));
+    assert.deepEqual(p.moveSources['metal-claw'], [443, [2]]);
+  }
+  const s = state();
+  s.sides[0].move = 'metal-claw';
+  const r = S.analyze(s);
+  assert.deepEqual([r.min, r.max], [30, 36]);
+});
+
+test('move sources stay on the right regional branch and lists are uncapped', () => {
+  const roster = AC9_DATA.roster;
+  const find = name => roster.find(p => p.en === name);
+  assert.ok(S.movesFor(S.byId(6)).length > 48);
+  for (const [name, ancestor] of [['perrserker','meowth-galar'], ['persian','meowth']]) {
+    const p = find(name);
+    const sources = new Set(Object.values(p.moveSources).map(([id]) => id));
+    assert.ok(sources.has(find(ancestor).id));
+    assert.ok([...sources].every(id => id === p.id || id === find(ancestor).id));
+  }
+  for (const p of roster) {
+    assert.equal(new Set(p.moves).size, p.moves.length);
+    assert.deepEqual(Object.keys(p.moveSources).sort(), [...p.moves].sort());
+  }
+});

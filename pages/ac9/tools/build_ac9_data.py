@@ -14,7 +14,55 @@ from pathlib import Path
 
 RELEVANT_MOVE_METHODS = {1, 2, 3, 4}  # level, egg, tutor, machine; PokéAPI method IDs
 LANGUAGE_ID = 4  # 繁體中文 in PokéAPI
-MAX_MOVES_PER_POKEMON = 48
+# A species-level parent alone cannot distinguish regional or alternate forms.
+# Only listed non-default forms inherit. Unknown forms keep their own moves.
+FORM_PARENTS = {
+    'sandslash-alola': 'sandshrew-alola', 'ninetales-alola': 'vulpix-alola',
+    'dugtrio-alola': 'diglett-alola', 'persian-alola': 'meowth-alola',
+    'rapidash-galar': 'ponyta-galar', 'slowbro-galar': 'slowpoke-galar',
+    'slowking-galar': 'slowpoke-galar', 'linoone-galar': 'zigzagoon-galar',
+    'darmanitan-galar-standard': 'darumaka-galar',
+    'darmanitan-galar-zen': 'darumaka-galar', 'darmanitan-zen': 'darumaka',
+    'weezing-galar': 'koffing', 'mr-mime-galar': 'mime-jr',
+    'perrserker': 'meowth-galar', 'sirfetchd': 'farfetchd-galar',
+    'cursola': 'corsola-galar', 'obstagoon': 'linoone-galar',
+    'runerigus': 'yamask-galar', 'mr-rime': 'mr-mime-galar',
+    'lycanroc-dusk': 'rockruff-own-tempo', 'lycanroc-midnight': 'rockruff',
+    'toxtricity-low-key': 'toxel', 'urshifu-rapid-strike': 'kubfu',
+    'meowstic-female': 'espurr', 'aegislash-blade': 'doublade',
+    **{f'gourgeist-{size}': f'pumpkaboo-{size}' for size in ('small','large','super')},
+}
+
+
+def evolution_parents(pokemon, species, available):
+    default = {int(p['species_id']): pid for pid, p in pokemon.items() if p['is_default'] == '1'}
+    by_name = {p['identifier']: pid for pid, p in pokemon.items()}
+    parents = {}
+    for pid in available:
+        p = pokemon[pid]
+        sid = int(p['species_id'])
+        parent_sid = as_int(species[sid]['evolves_from_species_id'])
+        name = p['identifier']
+        if name in FORM_PARENTS:
+            parent = by_name.get(FORM_PARENTS[name])
+        elif default.get(sid) == pid:
+            parent = default.get(parent_sid)
+        else:
+            continue
+        if parent in available and int(pokemon[parent]['species_id']) == parent_sid:
+            parents[pid] = parent
+    return parents
+
+
+def move_sources(pid, learnsets, parents):
+    # Closest source wins. Never traverse descendants or sibling evolutions.
+    result, seen = {}, set()
+    while pid is not None and pid not in seen:
+        seen.add(pid)
+        for mid, methods in learnsets[pid].items():
+            result.setdefault(mid, (pid, sorted(methods)))
+        pid = parents.get(pid)
+    return result
 
 
 def rows(tables, name):
@@ -99,7 +147,8 @@ def build(source):
             continue
         pid,mid=as_int(row['pokemon_id']),as_int(row['move_id'])
         if pid in pokemon and mid in moves:
-            learnsets.setdefault(pid,set()).add(mid)
+            learnsets.setdefault(pid, {}).setdefault(mid, set()).add(int(row['pokemon_move_method_id']))
+    parents = evolution_parents(pokemon, species, learnsets)
 
     stat_map = {}
     for row in rows(tables,'pokemon_stats'):
@@ -134,12 +183,12 @@ def build(source):
 
     team=[];used_moves=set()
     for pid,p in sorted(pokemon.items(),key=lambda kv:(as_int(kv[1]['species_id']),kv[0])):
-        legal=learnsets.get(pid,set()); stats=stat_map.get(pid,{})
-        if not legal or len(stats)!=6 or not types.get(pid):
+        stats=stat_map.get(pid,{})
+        if pid not in learnsets or len(stats)!=6 or not types.get(pid):
             continue
-        # Manageable select list, favor higher-power, reliable moves, preserve type variety.
-        ranked=sorted(legal,key=lambda m:(moves[m]['power'] * moves[m]['accuracy'],moves[m]['power']),reverse=True)
-        chosen=ranked[:MAX_MOVES_PER_POKEMON]
+        sources = move_sources(pid, learnsets, parents)
+        chosen = sorted(sources, key=lambda m: (
+            -moves[m]['power'] * moves[m]['accuracy'], -moves[m]['power'], m))
         used_moves.update(chosen)
         species_id=as_int(p['species_id']);base_name=chinese.get(species_id,p['identifier'])
         is_default=as_int(p.get('is_default'))==1
@@ -148,6 +197,7 @@ def build(source):
                      'types':[t for _,t in sorted(types[pid])],
                      'stats':[stats[i] for i in range(1,7)],'canEvolve':species_id in evolving_species,
                      'moves':[moves[m]['id'] for m in chosen],
+                     'moveSources':{moves[m]['id']:sources[m] for m in chosen},
                      'enemyMove':moves[chosen[0]]['id'],
                      'abilities':sorted(set(n for n in ability_map.get(pid,[]) if n))})
 
@@ -183,7 +233,7 @@ def build(source):
             'typeTable':efficacy,'itemMeta':item_meta,'meta':{'pokeapiItems':len(item_meta),
                 'availablePokemon':len(team),'moves':len(move_map),
                 'methodIds':sorted(RELEVANT_MOVE_METHODS),
-                'description':'Sword/Shield learnset filter. Simplified damage engine, special abilities/effects not simulated.'}}
+                'description':'Sword/Shield damaging moves, including supported pre-evolutions. Not a legality checker.'}}
     return result
 
 
@@ -201,7 +251,7 @@ def main():
     tmp=dest.with_suffix('.js.tmp')
     tmp.write_text('window.AC9_DATA = '+json.dumps(result,ensure_ascii=False,separators=(',',':'))+';\n',encoding='utf-8')
     tmp.replace(dest)
-    print(f"Generated {dest} ({dest.stat().st_size:,} bytes) — {result['meta']['availablePokemon']} Pokémon/forms, {result['meta']['moves']} moves, Gen8 sword-shield")
+    print(f"Generated {dest} ({dest.stat().st_size:,} bytes) - {result['meta']['availablePokemon']} Pokemon/forms, {result['meta']['moves']} moves, Gen8 sword-shield")
     print('No source datasets were changed.')
 
 if __name__=='__main__': main()
