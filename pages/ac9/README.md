@@ -23,3 +23,11 @@ PokéAPI 劍盾本機資料提供中文物種／招式及可選學習子集，�
 - `python pages/ac9/tools/build_ac9_effects.py <CSV資料夾>`：重建效果資料。CSV 資料夾需包含 [PokéAPI 固定版本](https://github.com/PokeAPI/pokeapi/tree/e4f981e5cb03c1fe33d436b1ee8e1197fbb0af84/data/v2/csv) 的 `ability_names.csv`、`ability_prose.csv` 和 `ability_flavor_text.csv`，其餘資料來自原有共享快照。
 - `node --test pages/ac9/tools/scenario.test.js`：計算及互動情境回歸測試。
 - `node pages/ac9/tools/browser-smoke.js [Chrome 執行檔路徑]`：實際 Chrome 頁面驗證。
+
+## 劍盾招式來源
+
+選單依目前型態往前追溯進化路徑，同一招優先顯示最近的來源與習得方式。例如烈咬陸鯊的金屬爪標示「進化前：圓陸鯊 · 蛋招式」。資料保留符合篩選條件的全部招式，取消原先的 48 招上限。資料中的 moveSources 將招式對應至來源寶可夢 ID 和習得方式 ID（1 等級、2 蛋招式、3 教學、4 招式機）。
+
+僅採用 Sword/Shield 快照中有正威力的物理與特殊招式，介面再排除計算器不支援的項目。非預設型態只沿建置程式明列的路徑繼承。未知型態保留自身清單。此功能不驗證個體等級、活動限定條件、跨版本轉入或整套配招合法性。
+
+從專案根目錄執行 python pages/ac9/tools/build_ac9_data.py 重建，執行 node --test pages/ac9/tools/scenario.test.js 驗證。
