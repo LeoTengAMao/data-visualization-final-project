@@ -194,6 +194,9 @@
   function setupSearch() {
     const input = document.getElementById('f-search');
     const box = document.getElementById('f-suggest');
+    document.addEventListener('visualdex:language', () => {
+      if (input.getAttribute('aria-expanded') === 'true') renderSuggest();
+    });
     input.addEventListener('input', () => { state.q = input.value; sugIndex = -1; update(); renderSuggest(); });
     input.addEventListener('focus', renderSuggest);
     input.addEventListener('keydown', e => {
@@ -243,7 +246,8 @@
       });
     items.select('.sg-check').text(d => (isSel(d) ? '✓' : ''));
     items.select('.sg-img').html(d => thumbHTML(d, 'sg-thumb'));
-    items.select('.sg-name').html(d => highlight(d.name, q));
+    items.select('.sg-name').html(d => highlight(window.VisualDexI18n?.language === 'en'
+      ? VisualDexI18n.translate(d.name) : d.name, q));
     items.select('.role-pill').style('background', d => ROLE[d.role].color).text(d => ROLE[d.role].label);
     items.select('.sg-meta').text(d => {
       const off = !passFilters(d) ? '｜篩選範圍外（選取後仍會顯示）' : '';

@@ -838,7 +838,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
       // 十字底色放在最底層（標籤與格子之下），不畫框線，避免線條交疊
       g.append("g").attr("class", "v1-bands").attr("pointer-events", "none");
 
-      const lab = gname => M.eggZh(gname) + (M.SPECIAL.has(gname) ? "＊" : "");
+      const lab = gname => (window.VisualDexI18n?.language === "en" ? gname : M.eggZh(gname)) + (M.SPECIAL.has(gname) ? "＊" : "");
       const pick = (e, d) => App.toggleEgg(d, d);
       const tipG = (e, d) => App.showTip(`<div class="tt-h">${M.eggZh(d)}</div><div class="tt-s">點擊選取此蛋群；再點一次取消</div>`, e);
       const fs = CELL >= 44 ? 14.5 : 13.5;
@@ -1060,7 +1060,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
         .attr("class", d => "row-click" + (d.id === state.target ? " is-hl" : ""))
         .attr("title", "點擊設為目標寶可夢")
         .on("click", (e, d) => App.setTarget(d.id));
-      rows.append("td").html(d => `<b>${d.zh}</b> <span class="muted">${d.en}</span>`);
+      rows.append("td").html(d => `<b>${d.zh}</b> <span class="muted egg-alias">${d.en}</span>`);
       rows.append("td").text(d => M.eggZh(d.egg[0]));
       rows.append("td").text(d => d.egg[1] ? M.eggZh(d.egg[1]) : "—");
       rows.append("td").html(d => { const b = breedText(d); return `<span class="pill ${b.c}">${b.t}</span>`; });
@@ -1183,7 +1183,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
     const { D } = App;
     const l = d.sp.learn.get(d.mid);
     const how = d.all.map(c => `${codeIcon(App, c, 11)} ${methodText(App, l, c)}`).join("、");
-    return `<div class="tt-row"><span class="tt-s">寶可夢：</span><b>${d.sp.zh}</b> <span class="tt-s">${d.sp.en}</span></div>
+    return `<div class="tt-row"><span class="tt-s">寶可夢：</span><b>${d.sp.zh}</b> <span class="tt-s egg-alias">${d.sp.en}</span></div>
       <div class="tt-row"><span class="tt-s">招式：</span><b>${D.moves[d.mid].zh}</b></div>
       <div class="tt-row"><span class="tt-s">學習方式：</span>${how}</div>
       <div class="tt-row"><span class="tt-s">合法遺傳來源：</span>${legality(App, d.sp, d.mid).t}</div>`;
@@ -1331,8 +1331,8 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
       eggCounts.forEach((set, g) => eggCounts.set(g, [...set].filter(id => colIds.has(id)).length));
 
       this.fillControls(App, eggMoves, typeOpts, clsOpts, methodOpts, eggCounts);
-      d3.select("#dl-v2-moves").selectAll("option").data(eggMoves).join("option").attr("value", d => D.moves[d].zh).text(d => App.moveLabel(d));
-      d3.select("#dl-v2-sources").selectAll("option").data(colsFor(App, rows, f, "pk").map(c => c.sp)).join("option").attr("value", d => d.zh).text(d => d.en);
+      d3.select("#dl-v2-moves").selectAll("option").data(eggMoves).join("option").attr("value", d => window.VisualDexI18n?.language === "en" ? D.moves[d].en : D.moves[d].zh).text(d => App.moveLabel(d));
+      d3.select("#dl-v2-sources").selectAll("option").data(colsFor(App, rows, f, "pk").map(c => c.sp)).join("option").attr("value", d => window.VisualDexI18n?.language === "en" ? d.en : d.zh).text(d => d.en);
 
       // 排序：經過所選蛋群者在前 → 直接來源 → 中繼 → 僅能學會（只影響順序）→ 取得成本／招式數
       cols.sort((a, b) => (b.rel - a.rel) || a.best - b.best || (f.allMoves ? b.legal - a.legal || b.cells - a.cells : a.acq - b.acq) || a.sp.id - b.sp.id);
@@ -1544,7 +1544,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
           if (eg && !App.relSources(state.move).has(c.sp.id)) return App.flash(`「${c.sp.zh}」不在經過蛋群「${App.eggLabel(eg)}」的合法路線中；請先清除蛋群條件再選取。`, true);
           App.set({ source: c.sp.id, cell: null });
         })
-        .on("mousemove", (e, c) => App.showTip(`<div class="tt-h">${c.sp.zh} <span class="tt-s">${c.sp.en}</span></div>
+        .on("mousemove", (e, c) => App.showTip(`<div class="tt-h">${c.sp.zh} <span class="tt-s egg-alias">${c.sp.en}</span></div>
           <div>蛋群：${c.sp.egg.map(M.eggZh).join("、")}</div><div>性別：${M.genderText(c.sp)}</div>
           ${c.target ? `<div class="tt-s">目標寶可夢（對照用）</div>` : `<div>${c.best === 0 ? "已驗證：直接遺傳來源" : c.best === 1 ? "已驗證：中繼路線成員" : "能學會，但未驗證為合法來源"}</div>`}
           ${eg && !c.target ? `<div style="color:${c.rel ? "#9a3d08" : "#808aa0"}">${c.rel ? "經過" : "不經過"}所選蛋群「${App.eggLabel(eg)}」</div>` : ""}
@@ -1568,7 +1568,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
           return g;
         }, up => up, fadeOut);
       rowG.on("click", (e, d) => App.set({ move: d, route: null }))
-        .on("mousemove", (e, d) => { const m = D.moves[d]; App.showTip(`<div class="tt-h">${m.zh} <span class="tt-s">${m.en}</span></div><div>屬性：${m.type}　分類：${m.cls}　威力：${m.pow ?? "—"}</div><div class="tt-s">點擊設為目標蛋招式（三個視圖同步）</div>`, e); })
+        .on("mousemove", (e, d) => { const m = D.moves[d]; App.showTip(`<div class="tt-h">${m.zh} <span class="tt-s egg-alias">${m.en}</span></div><div>屬性：${m.type}　分類：${m.cls}　威力：${m.pow ?? "—"}</div><div class="tt-s">點擊設為目標蛋招式（三個視圖同步）</div>`, e); })
         .on("mouseleave", () => App.hideTip());
       rowG.select(".mk").transition(t).attr("opacity", d => nR > 1 && d === state.move ? 1 : 0);
       rowG.select(".nm").text(d => D.moves[d].zh).attr("font-weight", d => d === state.move ? 700 : 400)
@@ -1693,10 +1693,10 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
         const leg = legality(App, sp, mid);
         head(`${sp.zh} × ${m.zh}`);
         box.append("dl").attr("class", "kv").html(`
-          <dt>寶可夢名稱</dt><dd>${sp.zh} <span class="muted">${sp.en}</span></dd>
+          <dt>寶可夢名稱</dt><dd>${sp.zh} <span class="muted egg-alias">${sp.en}</span></dd>
           <dt>所屬蛋群</dt><dd>${sp.egg.map(M.eggZh).join("、")}</dd>
           <dt>性別</dt><dd>${M.genderText(sp)}</dd>
-          <dt>招式名稱</dt><dd>${m.zh} <span class="muted">${m.en}</span></dd>
+          <dt>招式名稱</dt><dd>${m.zh} <span class="muted egg-alias">${m.en}</span></dd>
           <dt>招式屬性</dt><dd>${m.type}・${m.cls}</dd>
           <dt>學習方式</dt><dd>${codes.length ? codes.map(c => `${codeIcon(App, c, 12)} ${methodText(App, l, c)}`).join("<br>") : "無法習得"}</dd>
           <dt>合法遺傳來源</dt><dd>${leg.t}</dd>`);
@@ -2400,6 +2400,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
     while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); }
     return s;
   }
+  function displayName(p) { return window.VisualDexI18n?.language === "en" ? p.en : p.zh; }
   function sortMoves(ids) { return ids.slice().sort((a, b) => D.moves[a].zh.localeCompare(D.moves[b].zh, "zh-Hant")); }
   App.sortMoves = sortMoves;
 
@@ -2407,7 +2408,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
   function syncTargetControls() {
     const s = App.state, T = M.byId.get(s.target);
     const ids = sortMoves(M.eggMovesOf(T));
-    ["#v1-target", "#v2-target", "#v3-target"].forEach(q => { const el = document.querySelector(q); if (document.activeElement !== el) el.value = T.zh; });
+    ["#v1-target", "#v2-target", "#v3-target"].forEach(q => { const el = document.querySelector(q); if (document.activeElement !== el) el.value = displayName(T); });
     ["#v1-move", "#v3-move"].forEach(q => {
       const node = d3.select(q);
       node.selectAll("option").data(ids.length ? ids : [""], d => d).join("option")
@@ -2478,7 +2479,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
     d3.selectAll(".tabs button").on("click", function () { App.setTab(this.dataset.tab); });
     const onTarget = function () {
       const sp = findSpecies(this.value);
-      if (sp) App.setTarget(sp.id); else this.value = M.byId.get(App.state.target).zh;
+      if (sp) App.setTarget(sp.id); else this.value = displayName(M.byId.get(App.state.target));
     };
     d3.selectAll("#v1-target, #v2-target, #v3-target").on("change", onTarget);
     d3.selectAll("#v1-move, #v3-move").on("change", function () {
@@ -2490,6 +2491,10 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
     Views.v3.init(App);
     App.render();
     let t;
+    document.addEventListener("visualdex:language", () => {
+      d3.select("#dl-species").selectAll("option").attr("value", displayName);
+      App.render();
+    });
     window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => App.render(), 150); });
     window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (h !== App.state.tab) App.setTab(h); });
   }
@@ -2497,5 +2502,6 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
 })();
 
 </script>
+  <script src="../../js/i18n.js"></script>
 </body>
 </html>
