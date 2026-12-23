@@ -41,6 +41,13 @@ button, input, select { font: inherit; color: inherit; }
 .brand h1 { font-size: 22px; letter-spacing: .5px; line-height: 1.1; }
 .subtitle { margin: 2px 0 0; color: var(--text-2); font-size: 13px; }
 .tabs { display: flex; height: 100%; gap: 4px; }
+/* 回到 VisualDex 總入口（與 AC1／AC3 的導覽一致） */
+.home-link {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px;
+  border: 1px solid var(--blue); color: var(--blue); background: #fff; font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.home-link:hover { background: #eef3fc; }
+.home-link:focus-visible { outline: 3px solid rgba(31, 99, 198, .35); outline-offset: 2px; }
 .tabs button {
   border: none; background: none; padding: 0 20px; cursor: pointer; font-size: 16px; font-weight: 600;
   color: var(--text-2); border-bottom: 3px solid transparent; display: flex; align-items: center; gap: 8px;
@@ -279,6 +286,7 @@ select:disabled { background: #f4f5f8; color: var(--text-3); }
       <button role="tab" data-tab="v2"><span class="no">2</span>招式來源分析</button>
       <button role="tab" data-tab="v3"><span class="no">3</span>遺傳路徑比較</button>
     </nav>
+    <a class="home-link" href="../../index.html" title="回到 VisualDex 首頁">⌂ VisualDex 首頁</a>
   </header>
 
   <!-- ===================== 目前選取條件摘要 ===================== -->
