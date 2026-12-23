@@ -555,8 +555,9 @@
     buildPCP();
     update();
     drawCompare();
-    const rev = String((window.VisualDexData && window.VisualDexData.revision) || '').slice(0, 7);
-    statusEl.textContent = `資料載入完成：${ALL.length} 隻寶可夢（預設型態）${rev ? `，資料快照 ${rev}` : ''}。`;
+    // 載入成功就隱藏狀態列；只有載入中或出錯時才顯示訊息
+    statusEl.textContent = '';
+    statusEl.hidden = true;
   }
 
   init();
