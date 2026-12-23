@@ -535,7 +535,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
     return r;
   }
 
-  /** 列舉合法遺傳路徑（最多兩階段繁殖）
+  /** 列舉合法遺傳路徑（兩階段繁殖；兩階段內無路徑時才擴充到三階段）
    *  規則（第八世代）：
    *  1. 子代種類由母方（或與百變怪配對的一方）決定；父方必須與母方共享至少一個蛋群。
    *  2. 未發現蛋群、無性別、百變怪皆無法把其他種類的招式傳給子代。
@@ -641,8 +641,73 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
         eggNote: `期望 ${(1 / pMale).toFixed(2)} 顆 ${I.zh} 蛋（取得雄性）＋ 1 顆 ${H.zh} 蛋`,
       });
     });
-    if (!res.routes.length) res.reason = "在兩階段繁殖以內，找不到符合劍／盾規則的合法路徑（可能需要更長的遺傳鏈或其他取得方式）。";
+    // 三階段（F → I1 → I2 → H）：只在兩階段以內完全沒有合法路徑時才列舉，
+    // 因此能在兩階段內學到的招式維持原本結果；同樣的配對規則逐步套用。
+    if (!res.routes.length) chain3Routes(res, { T, H, mid, owned, tGroups, mother, ownedFam });
+    if (!res.routes.length) res.reason = "在三階段繁殖以內，找不到符合劍／盾規則的合法路徑（可能需要更長的遺傳鏈或其他取得方式）。";
     return res;
+  }
+
+  /** 可作為中繼的孵化個體：蛋招式表含此招式、能孵出雄性、有母方 */
+  function relayOk(I, mid) {
+    const l = I.learn.get(mid);
+    return l && l.E && hatchling(I).id === I.id && canMale(I) && mothers(I).length > 0 && familyGroups(I).length > 0;
+  }
+  /** 中繼孵出後用來作父方的成員（可能需進化成與下一位母方共享蛋群的型態） */
+  const relayFather = (I, nextGroups) => family(I).filter(x => isEggGroupBreeder(x) && canMale(x) && share(x.egg, nextGroups))[0] || I;
+
+  function chain3Routes(res, ctx) {
+    const { T, H, mid, owned, tGroups, mother, ownedFam } = ctx;
+    const relays = [];
+    const seenFam = new Set();
+    ALL.forEach(I => { if (I.fam !== T.fam && !seenFam.has(I.fam) && relayOk(I, mid)) { seenFam.add(I.fam); relays.push(I); } });
+    const learners = ALL.filter(F => canMale(F) && isEggGroupBreeder(F) && acquisition(F, mid));
+    relays.filter(I2 => share(familyGroups(I2), tGroups)).forEach(I2 => {
+      const g2 = familyGroups(I2);
+      relays.filter(I1 => I1.fam !== I2.fam && share(familyGroups(I1), g2) && !share(familyGroups(I1), tGroups)).forEach(I1 => {
+        const g1 = familyGroups(I1);
+        // 父方與 I2、目標都不相容（否則會有更短的路徑），只能先傳給 I1
+        const cands = learners.filter(F => F.fam !== I1.fam && F.fam !== I2.fam && F.fam !== T.fam &&
+          share(F.egg, g1) && !share(F.egg, g2) && !share(F.egg, tGroups));
+        if (!cands.length) return;
+        // 三階段路徑不合併：每一個可用的初始來源都列為一條獨立路徑
+        cands.forEach(F => {
+        const acq = acquisition(F, mid);
+        const m1s = mothers(I1), m2s = mothers(I2);
+        const i1Mother = m1s.find(m => owned.has(m.id)) || m1s[0];
+        const iMother = m2s.find(m => owned.has(m.id)) || m2s[0];
+        const p1 = (8 - I1.gr) / 8, p2 = (8 - I2.gr) / 8;
+        const need = [];
+        if (!owned.has(F.id)) need.push(F);
+        if (!ownedFam(I1.id)) need.push(i1Mother);
+        if (!ownedFam(I2.id)) need.push(iMother);
+        if (!ownedFam(T.id)) need.push(mother);
+        const f1 = relayFather(I1, g2), f2 = relayFather(I2, tGroups);
+        res.routes.push({
+          kind: "chain3",
+          species: [F.id, I1.id, I2.id, H.id],
+          steps: [
+            { role: "初始招式來源 / 父方", sp: F, gender: "♂", how: acq.best.method, groups: F.egg },
+            { role: "中繼寶可夢 1", sp: I1, gender: "♂（孵出後作父方）", how: "蛋招式遺傳", groups: g1, mother: i1Mother, evolveTo: f1.id !== I1.id ? f1 : null },
+            { role: "中繼寶可夢 2", sp: I2, gender: "♂（孵出後作父方）", how: "蛋招式遺傳", groups: g2, mother: iMother, evolveTo: f2.id !== I2.id ? f2 : null },
+            { role: "目標（子代）", sp: H, gender: "不限", how: "蛋招式遺傳", groups: tGroups, mother },
+          ],
+          raw: {
+            steps: 3,
+            eggs: 1 / p1 + 1 / p2 + 1,
+            hatch: I1.hatch / p1 + I2.hatch / p2 + H.hatch,
+            extra: need.length,
+            acq: acq.best.cost,
+          },
+          // I：直接傳給目標的中繼（與兩階段路徑同義）；I1：第一隻中繼
+          need, acq, F, I1, I: I2, H, T, mother, i1Mother, iMother, altSources: 1,
+          genderNote: `父方 ${F.zh} 須為雄性；中繼 ${I1.zh} 須孵出雄性（${(p1 * 100).toFixed(1)}%）；中繼 ${I2.zh} 須孵出雄性（${(p2 * 100).toFixed(1)}%）；` +
+            `各階段母方 ${i1Mother.zh}、${iMother.zh}、${mother.zh} 須為雌性。`,
+          eggNote: `期望 ${(1 / p1).toFixed(2)} 顆 ${I1.zh} 蛋＋${(1 / p2).toFixed(2)} 顆 ${I2.zh} 蛋（皆取得雄性）＋ 1 顆 ${H.zh} 蛋`,
+        });
+        });
+      });
+    });
   }
 
   /* ---------- 零合法路徑的原因分類（不影響 routes() 的結果） ----------
@@ -676,7 +741,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
     const T = byId.get(targetId), H = hatchling(T);
     rd = rd || routes(targetId, mid, new Set());
     const learners = ALL.filter(s => s.fam !== T.fam && s.learn.get(mid)).length;
-    const direct = rd.routes.filter(r => r.kind === "direct").length, chain = rd.routes.filter(r => r.kind === "chain").length;
+    const direct = rd.routes.filter(r => r.kind === "direct").length, chain = rd.routes.filter(r => r.kind !== "direct").length;
     const out = { learners, direct, chain, cat: "ok", text: "", candidates: [] };
     if (direct + chain) return out;
     const selfKnow = family(T).filter(x => acquisition(x, mid));
@@ -701,9 +766,9 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
       return out;
     }
     const d = canObtainLine(mid).get(H.fam);
-    if (d && d > 2) {
+    if (d && d > 3) {
       out.cat = "C";
-      out.text = `需要 ${d} 階段的遺傳鏈才能傳到 ${H.zh}；本系統只列舉兩階段以內的路徑，這類路徑尚未逐步驗證。`;
+      out.text = `需要 ${d} 階段的遺傳鏈才能傳到 ${H.zh}；本系統最多列舉三階段的路徑，這類路徑尚未逐步驗證。`;
       return out;
     }
     if (!ALL.some(s => acquisition(s, mid))) {
@@ -718,11 +783,10 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
 
   window.Model = {
     ALL, diagnose, hatchKey,
-    D, byId, EGG_ORDER, SPECIAL, eggZh, family, hatchling, mothers, familyGroups, eggMovesOf,
+    relayOk, D, byId, EGG_ORDER, SPECIAL, eggZh, family, hatchling, mothers, familyGroups, eggMovesOf,
     canMale, canFemale, isEggGroupBreeder, genderText, acquisition, methodsOf, routes, share, ACQ,
   };
 })();
-
 </script>
   <script>
 /* =========================================================
@@ -1135,6 +1199,16 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
         }
       });
     });
+    // 三階段路線：兩隻中繼皆為「中繼」，每條路徑的起點為「中繼起點」
+    rd.routes.filter(r => r.kind === "chain3").forEach(r => {
+      [r.I1, r.I].forEach(I => { if (!map.has(I.id)) map.set(I.id, { role: "chainI", route: r }); });
+      const F = r.F;
+      if (!map.has(F.id) || map.get(F.id).role === "chainF") {
+        const e = map.get(F.id) || { role: "chainF", via: [] };
+        e.via.push(r);
+        map.set(F.id, e);
+      }
+    });
     roleCache.set(key, map);
     if (roleCache.size > 200) roleCache.delete(roleCache.keys().next().value);
     return map;
@@ -1149,13 +1223,13 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
     const r = roleMap(App, mid).get(sp.id);
     if (r && r.role === "direct") return { ok: true, t: `是：可直接作為父方（${M.acquisition(sp, mid).best.method}）` };
     if (r && r.role === "chainI") return { ok: true, t: `是（中繼）：先由其他寶可夢把招式遺傳給 ${sp.zh}，孵出雄性後再作父方` };
-    if (r && r.role === "chainF") return { ok: true, t: `是（中繼起點）：與目標無共同蛋群，須經 ${r.via.map(x => x.I.zh).join("、")} 傳遞` };
+    if (r && r.role === "chainF") return { ok: true, t: `是（中繼起點）：與目標無共同蛋群，須經 ${r.via.map(x => (x.I1 ? x.I1.zh + " → " : "") + x.I.zh).join("、")} 傳遞` };
     // 以下皆為「能學會但不是已驗證的合法來源」，說明原因
     if (!M.isEggGroupBreeder(sp)) return { ok: false, t: "否：屬於未發現／百變怪蛋群，無法傳遞招式" };
     if (!M.canMale(sp)) return { ok: false, t: `否：${sp.gr === -1 ? "無性別" : "僅雌性"}，無法作為父方` };
     if (sp.fam === T.fam) return { ok: false, t: "未驗證：同家族成員，需要的繁殖方式不在目前支援的規則內" };
-    if (!M.share(sp.egg, M.familyGroups(T))) return { ok: false, t: `否：與 ${T.zh} 無共同蛋群，兩階段內也沒有可用的中繼` };
-    if (l.E) return { ok: false, t: "未驗證：僅為其蛋招式，兩階段內找不到能先傳給它的來源" };
+    if (!M.share(sp.egg, M.familyGroups(T))) return { ok: false, t: `否：與 ${T.zh} 無共同蛋群，三階段內也沒有可用的中繼` };
+    if (l.E) return { ok: false, t: "未驗證：僅為其蛋招式，三階段內找不到能先傳給它的來源" };
     return { ok: false, t: "否：未通過遺傳路徑驗證" };
   }
 
@@ -1170,13 +1244,16 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
       const rt = r.route;
       return [{ html: `${nm(sp)} ♂（${rt.acq.best.method}）× ${rt.mother.zh} ♀ → ${nm(rt.H)}`, key: key(rt) }];
     }
+    // 一般化的路線文字：起點 ♂（取得方式）× 母方 ♀ → 中繼 ♂ × 母方 ♀ → … → 目標
+    const pathHtml = (rt, F) => `${nm(F)} ♂（${M.acquisition(F, mid).best.method}）` +
+      rt.steps.slice(1).map((st, i, arr) => ` × ${st.mother.zh} ♀ → ${nm(st.sp)}${i < arr.length - 1 ? " ♂" : ""}`).join("");
     if (r.role === "chainI") {
       const rt = r.route;
-      return [{ html: `${nm(rt.F)} ♂（${rt.acq.best.method}）× ${rt.iMother.zh} ♀ → ${nm(sp)} ♂ × ${rt.mother.zh} ♀ → ${nm(rt.H)}` +
+      return [{ html: pathHtml(rt, rt.F) +
         (rt.altSources > 1 ? `<div class="muted" style="font-size:12.5px">第一步共有 ${rt.altSources} 種可用的起點，此處列出取得成本最低者。</div>` : ""), key: key(rt) }];
     }
     return r.via.map(rt => ({
-      html: `${nm(sp)} ♂（${M.acquisition(sp, mid).best.method}）× ${rt.iMother.zh} ♀ → ${nm(rt.I)} ♂ × ${rt.mother.zh} ♀ → ${nm(rt.H)}`,
+      html: pathHtml(rt, sp),
       key: key(rt), note: rt.F.id !== sp.id ? `視圖 3 列出的同一條中繼路線以 ${rt.F.zh} 為起點（成本最低）` : "",
     }));
   }
@@ -1720,7 +1797,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
               .on("click", () => { state.move = mid; state.route = null; App.ensureRoutes(); state.route = App.routeData.routes.some(r => r.key === rl.key) ? rl.key : null; App.setTab("v3"); });
           });
         }
-        box.append("p").attr("class", "muted").style("font-size", "13px").text(`合法性以目標 ${T.zh} 為準，沿用遺傳路徑驗證結果（最多兩階段）。`);
+        box.append("p").attr("class", "muted").style("font-size", "13px").text(`合法性以目標 ${T.zh} 為準，沿用遺傳路徑驗證結果（兩階段；兩階段內無路徑時擴充到三階段）。`);
         const act = box.append("div").attr("class", "det-actions");
         act.append("button").attr("class", "btn small").text("以此招式比較路徑 →").on("click", () => { App.state.move = mid; App.state.route = null; App.setTab("v3"); });
         ownBtn(act, sp);
@@ -1750,7 +1827,6 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
   };
   window.Views.v2 = V2;
 })();
-
 </script>
   <script>
 /* =========================================================
@@ -1770,6 +1846,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
     { key: "extra", zh: "額外取得寶可夢", val: r => r.raw.extra, fmtV: v => `${v} 隻` },
     { key: "level", zh: "招式習得等級", val: r => r.level, fmtV: v => v == null ? "不適用" : `Lv.${v}` },
   ];
+  const KIND_ZH = r => r.kind === "direct" ? "直接遺傳" : r.kind === "chain3" ? "經兩隻中繼遺傳（三階段）" : "經中繼遺傳";
   const fmt2 = v => (+v.toFixed(2)).toString();
   const fmtN = v => v == null ? "—" : v.toFixed(3);
 
@@ -1829,7 +1906,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
         <li>子代種類的蛋招式表含該招式，且父方會此招式 → 子代孵化時即會。</li>
         <li>未發現蛋群、無性別、百變怪無法把其他種類的招式傳給子代。</li>
         <li>保育屋招式轉移：兩隻同種寶可夢一起寄放，若一隻會另一隻能學的蛋招式，另一隻即可學會。</li>
-        <li>本系統列舉至多兩階段繁殖；含影響繁殖的地區／性別型態，不使用薰香。</li>
+        <li>本系統列舉兩階段繁殖；兩階段內沒有路徑時擴充到三階段；含影響繁殖的地區／性別型態，不使用薰香。</li>
       </ul>`;
   }
 
@@ -1912,7 +1989,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
         filt.append("span").html(`依共用條件篩選：<b>${conds.join("、")}</b> → 符合 <b>${matched.length}</b> / ${rd.routes.length} 條合法路徑`);
         if (state.eggSel) filt.append("button").attr("class", "btn ghost small").text("清除蛋群").on("click", () => App.set({ eggSel: null }));
         if (src) filt.append("button").attr("class", "btn ghost small").text("清除來源").on("click", () => App.set({ source: null, cell: null }));
-        if (src && matched.some(r => r.kind === "chain" && r.F.id !== src.id && (!r.I || r.I.id !== src.id)))
+        if (src && matched.some(r => r.kind !== "direct" && r.F.id !== src.id && r.I.id !== src.id && (!r.I1 || r.I1.id !== src.id)))
           filt.append("span").attr("class", "muted").text(`（${src.zh} 是部分中繼路線的可替代起點；成本仍以路徑搜尋選出的起點計算）`);
       }
       const hs = head.append("svg").attr("width", W).attr("height", 34);
@@ -1972,7 +2049,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
       all.transition(t).style("opacity", 1).attr("transform", (d, i) => `translate(0,${i * ROWH})`);
       all.select("rect.bg").attr("width", W + 16);
       all.select(".rid").text(d => `路徑 ${d.letter}`);
-      all.select(".kind").attr("fill", d => d.kind === "direct" ? "#1f63c6" : "#7a4fc9").text(d => d.kind === "direct" ? "直接遺傳" : "經中繼遺傳");
+      all.select(".kind").attr("fill", d => d.kind === "direct" ? "#1f63c6" : "#7a4fc9").text(d => KIND_ZH(d));
       all.select(".seq").text(d => d.steps.map((st, i) => st.sp.zh + (i < d.steps.length - 1 ? "♂" : "")).join(" → ") + (d.T.id !== d.H.id ? `（進化為${d.T.zh}）` : ""))
         .each(function () {
           let txt = this.textContent;
@@ -2017,7 +2094,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
       if (!r) return;
       const T = M.byId.get(state.target), H = r.H;
       const head = box.append("div").attr("class", "drawer-head");
-      head.append("h3").text(`路徑 ${r.letter}：${r.kind === "direct" ? "直接遺傳" : "經中繼遺傳"}　${r.species.map(id => M.byId.get(id).zh).join(" → ")}`);
+      head.append("h3").text(`路徑 ${r.letter}：${KIND_ZH(r)}　${r.species.map(id => M.byId.get(id).zh).join(" → ")}`);
       head.append("button").attr("class", "close").attr("title", "關閉").text("✕").on("click", () => App.set({ route: null }));
 
       const grid = box.append("div").attr("class", "v3-detail-grid");
@@ -2025,7 +2102,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
 
       // ---- 流程圖 ----
       const nodes = r.steps;
-      const FW = 640, NW = 168, NH = 104, gapX = (FW - nodes.length * NW) / Math.max(1, nodes.length - 1);
+      const NW = nodes.length > 3 ? 150 : 168, NH = 104, FW = Math.max(640, nodes.length * NW + (nodes.length - 1) * 64), gapX = (FW - nodes.length * NW) / Math.max(1, nodes.length - 1);
       const fsvg = left.append("svg").attr("class", "flow").attr("viewBox", `0 0 ${FW} ${NH + 40}`);
       fsvg.append("defs").append("marker").attr("id", "arr").attr("viewBox", "0 0 10 10").attr("refX", 9).attr("refY", 5)
         .attr("markerWidth", 7).attr("markerHeight", 7).attr("orient", "auto").append("path").attr("d", "M0,0L10,5L0,10Z").attr("fill", "#3b2a7a");
@@ -2056,12 +2133,11 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
       const steps = left.append("ol").attr("class", "steps-list").style("margin-top", "16px");
       const common = (a, b) => a.filter(g => b.includes(g)).map(M.eggZh).join("、");
       steps.append("li").html(`<div class="st">步驟 1 · 取得招式</div>讓雄性 <b>${r.F.zh}</b> 以「${r.acq.best.method}」學會 <b>${D.moves[state.move].zh}</b>。`);
-      if (r.I) {
-        steps.append("li").html(`<div class="st">步驟 2 · 繁殖 ①</div>${r.F.zh}♂ × ${r.iMother.zh}♀（共同蛋群：${common(r.F.egg, r.steps[1].groups)}）→ 孵出會此招式的<b>雄性</b> ${r.I.zh}。`);
-        steps.append("li").html(`<div class="st">步驟 3 · 繁殖 ②</div>${r.I.zh}♂ × ${r.mother.zh}♀（共同蛋群：${common(r.steps[1].groups, r.steps[2].groups)}）→ 孵出會此招式的 <b>${H.zh}</b>。`);
-      } else {
-        steps.append("li").html(`<div class="st">步驟 2 · 繁殖 ①</div>${r.F.zh}♂ × ${r.mother.zh}♀（共同蛋群：${common(r.F.egg, r.steps[1].groups)}）→ 孵出會此招式的 <b>${H.zh}</b>。`);
-      }
+      r.steps.slice(1).forEach((st, i, arr) => {
+        const prev = r.steps[i], last = i === arr.length - 1;
+        steps.append("li").html(`<div class="st">步驟 ${i + 2} · 繁殖 ${"①②③"[i]}</div>${prev.sp.zh}♂ × ${st.mother.zh}♀（共同蛋群：${common(i === 0 ? prev.sp.egg : prev.groups, st.groups)}）→ ` +
+          (last ? `孵出會此招式的 <b>${H.zh}</b>。` : `孵出會此招式的<b>雄性</b> ${st.sp.zh}。`));
+      });
       const ownT = [...state.owned].some(id => M.byId.get(id).chain === T.chain);
       steps.append("li").attr("class", "opt").html(`<div class="st">選用 · 保育屋招式轉移</div>若${ownT ? "你已擁有" : "另有"}一隻想保留的 ${T.zh}，可將孵出的個體（進化至同種後）與它一起寄放於保育屋，把此蛋招式轉移過去，不需再孵蛋。`);
 
@@ -2069,21 +2145,20 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
       right.append("dl").attr("class", "kv").html(`
         <dt>初始招式來源</dt><dd>${r.acq.all.map(o => o.method).join("、")}</dd>
         <dt>來源寶可夢</dt><dd>${r.F.zh}（${M.genderText(r.F)}）</dd>
-        <dt>中繼寶可夢</dt><dd>${r.I ? `${r.I.zh}（${M.genderText(r.I)}）${r.steps[1].evolveTo ? `，進化為 ${r.steps[1].evolveTo.zh} 後作父方` : ""}` : "無"}</dd>
+        <dt>中繼寶可夢</dt><dd>${r.steps.length > 2 ? r.steps.slice(1, -1).map(st => `${st.sp.zh}（${M.genderText(st.sp)}）${st.evolveTo ? `，進化為 ${st.evolveTo.zh} 後作父方` : ""}`).join("<br>") : "無"}</dd>
         <dt>目標寶可夢</dt><dd>${T.zh}${H.id !== T.id ? `（蛋孵化為 ${H.zh}，再進化）` : ""}</dd>
         <dt>各階段蛋群</dt><dd>${r.steps.map(st => `${st.sp.zh}：${st.groups.map(M.eggZh).join("、")}`).join("<br>")}</dd>
-        <dt>招式取得方式</dt><dd>${r.acq.best.method} → 蛋招式遺傳${r.I ? " → 蛋招式遺傳" : ""}</dd>
+        <dt>招式取得方式</dt><dd>${r.acq.best.method}${" → 蛋招式遺傳".repeat(r.steps.length - 1)}</dd>
         <dt>繁殖次數</dt><dd>${r.raw.steps} 次</dd>
         <dt>性別限制</dt><dd style="font-weight:400">${r.genderNote}</dd>
         <dt>預期孵蛋成本</dt><dd>${fmt2(r.raw.hatch)} 週期<br><span class="muted" style="font-weight:400">${r.eggNote}</span></dd>
         <dt>招式習得等級</dt><dd>${r.level != null ? `Lv.${r.level}（${r.F.zh}）` : `不適用<br><span class="muted" style="font-weight:400">${r.levelNote}</span>`}</dd>
         <dt>額外取得需求</dt><dd>${needs}</dd>`);
-      if (r.kind === "chain" && r.altSources > 1) right.append("p").attr("class", "muted").style("font-size", "13px").text(`此中繼路徑另有 ${r.altSources - 1} 種可替代的初始來源；此處顯示由路徑搜尋選出的一種（已擁有者優先）。`);
+      if (r.kind !== "direct" && r.altSources > 1) right.append("p").attr("class", "muted").style("font-size", "13px").text(`此中繼路徑另有 ${r.altSources - 1} 種可替代的初始來源；此處顯示由路徑搜尋選出的一種（已擁有者優先）。`);
     },
   };
   window.Views.v3 = V3;
 })();
-
 </script>
   <script>
 /* =========================================================
@@ -2144,7 +2219,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
     const k = pairKey(eg[0], eg[1]);
     return inst.bridges.some(b => b.key === k);
   }
-  const hasSrc = (inst, id) => inst.F.id === id || (inst.I && inst.I.id === id);
+  const hasSrc = (inst, id) => inst.F.id === id || inst.mids.some(x => x.id === id);
   const ownedKey = s => [...s.owned].sort().join(",");
 
   const routeCache = new Map(), anaCache = new Map();
@@ -2299,18 +2374,33 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
       const insts = [];
       let learners = null;
       rd.routes.forEach(r => {
-        if (r.kind === "direct") { insts.push({ r, F: r.F, I: null, used: [inter(r.F.egg, tG)], bridges: [] }); return; }
+        if (r.kind === "direct") { insts.push({ r, F: r.F, I: null, mids: [], used: [inter(r.F.egg, tG)], bridges: [] }); return; }
+        if (r.kind === "chain3") {
+          // 三階段：F → I1 → I2 → H；可替代起點的條件與 model.js 相同
+          const g1 = M.familyGroups(r.I1), g2 = M.familyGroups(r.I);
+          const f1 = r.steps[1].evolveTo || r.I1, f2 = r.steps[2].evolveTo || r.I;
+          const U2 = inter(f1.egg, g2), U3 = inter(f2.egg, tG);
+          const b2 = [];
+          U2.forEach(a => U3.forEach(b => { if (a !== b) b2.push({ key: pairKey(a, b), sp: r.I, from: a, to: b }); }));
+          // 三階段路徑的每個起點都是獨立路徑，因此實例只含該路徑自己的起點
+          [r.F].forEach(F => {
+            const U1 = inter(F.egg, g1), bridges = b2.slice();
+            U1.forEach(a => U2.forEach(b => { if (a !== b) bridges.push({ key: pairKey(a, b), sp: r.I1, from: a, to: b }); }));
+            insts.push({ r, F, I: r.I, mids: [r.I1, r.I], used: [U1, U2, U3], bridges });
+          });
+          return;
+        }
         if (!learners) learners = M.ALL.filter(F => M.canMale(F) && M.isEggGroupBreeder(F) && !M.share(F.egg, tG) && M.acquisition(F, mid));
         const iG = M.familyGroups(r.I), iF = r.steps[1].evolveTo || r.I;
         const U2 = inter(iF.egg, tG);
         learners.filter(F => F.fam !== r.I.fam && M.share(F.egg, iG)).forEach(F => {
           const U1 = inter(F.egg, iG), bridges = [];
           U1.forEach(a => U2.forEach(b => { if (a !== b) bridges.push({ key: pairKey(a, b), sp: r.I, from: a, to: b }); }));
-          insts.push({ r, F, I: r.I, used: [U1, U2], bridges });
+          insts.push({ r, F, I: r.I, mids: [r.I], used: [U1, U2], bridges });
         });
       });
       const srcs = new Set();
-      insts.forEach(i => { srcs.add(i.F.id); if (i.I) srcs.add(i.I.id); });
+      insts.forEach(i => { srcs.add(i.F.id); i.mids.forEach(x => srcs.add(x.id)); });
       const out = { rd, insts, srcs, relCache: new Map(), groupSrc: null, matchKey: null, matched: null };
       anaCache.set(key, out);
       if (anaCache.size > 200) anaCache.delete(anaCache.keys().next().value);
@@ -2321,7 +2411,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
       const a = this.analysis(mid), eg = this.state.eggSel, k = eggKey(eg);
       if (!a.relCache.has(k)) {
         const set = new Set();
-        a.insts.forEach(i => { if (matchEgg(i, eg)) { set.add(i.F.id); if (i.I) set.add(i.I.id); } });
+        a.insts.forEach(i => { if (matchEgg(i, eg)) { set.add(i.F.id); i.mids.forEach(x => set.add(x.id)); } });
         a.relCache.set(k, set);
       }
       return a.relCache.get(k);
@@ -2333,7 +2423,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
         a.groupSrc = new Map();
         a.insts.forEach(i => i.used.forEach(U => U.forEach(g => {
           if (!a.groupSrc.has(g)) a.groupSrc.set(g, new Set());
-          a.groupSrc.get(g).add(i.F.id); if (i.I) a.groupSrc.get(g).add(i.I.id);
+          a.groupSrc.get(g).add(i.F.id); i.mids.forEach(x => a.groupSrc.get(g).add(x.id));
         })));
       }
       return a.groupSrc;
@@ -2360,7 +2450,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
           if (!pairs.has(b.key)) pairs.set(b.key, new Map());
           pairs.get(b.key).set(b.sp.id, b);
         });
-        if (matchEgg(i, s.eggSel)) { members.add(i.F.id); if (i.I) members.add(i.I.id); members.add(i.r.H.id); }
+        if (matchEgg(i, s.eggSel)) { members.add(i.F.id); i.mids.forEach(x => members.add(x.id)); members.add(i.r.H.id); }
       });
       return { groups, pairs, members, total: a.rd.routes.length, matched: this.matchedRoutes(), reason: a.rd.reason };
     },
@@ -2438,7 +2528,7 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
     const src = s.source != null ? M.byId.get(s.source) : null;
     const srcRole = () => {
       const a = App.analysis(s.move);
-      return a.insts.some(i => i.I && i.I.id === s.source) ? "中繼寶可夢" : a.insts.some(i => i.F.id === s.source && i.I) ? "中繼起點" : "直接來源";
+      return a.insts.some(i => i.mids.some(x => x.id === s.source)) ? "中繼寶可夢" : a.insts.some(i => i.F.id === s.source && i.mids.length) ? "中繼起點" : "直接來源";
     };
     const specs = [
       { k: "target", label: "目標寶可夢", v: T.zh + (H.id !== T.id ? `<span class="muted">（孵化為 ${H.zh}）</span>` : ""), tab: "v1" },
@@ -2508,7 +2598,6 @@ window.EGGPATH_DATA = {"meta":{"source":"PokeAPI CSV (github.com/PokeAPI/pokeapi
   }
   document.addEventListener("DOMContentLoaded", init);
 })();
-
 </script>
   <script src="../../js/i18n.js"></script>
 </body>
