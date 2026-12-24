@@ -34,6 +34,15 @@
   const ROSTER = DATA.roster;
   const byId = new Map(ROSTER.map(p => [p.id, p]));
   const typeName = a => TYPES[a].zh;
+  // 英文屬性名稱較長，18 欄放不下：英文介面時把 View B／C 的 x 軸文字斜放
+  const tiltLabels = axisG => {
+    const en = document.documentElement.lang === 'en';
+    axisG.selectAll('text')
+      .attr('transform', en ? 'rotate(-40)' : null)
+      .attr('text-anchor', en ? 'end' : 'middle')
+      .attr('dx', en ? '-0.2em' : null)
+      .attr('dy', en ? '0.9em' : '0.71em');
+  };
   const typeLabel = p => p.t.map(typeName).join(' / ');
 
   // ---------- 倍率的顏色、文字、分數 ----------
@@ -347,7 +356,7 @@
   }
 
   // ---------- View B 全隊弱點總表（單位方塊堆疊） ----------
-  const wb = {W: 600, H: 380, left: 34, right: 8, top: 18, bottom: 34};
+  const wb = {W: 600, H: 410, left: 34, right: 8, top: 18, bottom: 64};
   const wbSvg = d3.select('#weakbar').append('svg').attr('viewBox', `0 0 ${wb.W} ${wb.H}`).attr('role', 'img').attr('aria-label', '全隊弱點總表');
   const wbY = d3.scaleLinear().domain([-MAX, MAX]).range([wb.H - wb.bottom, wb.top]);
   const wbGrid = wbSvg.append('g');
@@ -386,11 +395,12 @@
       .transition().duration(400)
       .call(d3.axisBottom(x).tickSize(0).tickFormat(a => typeName(a)))
       .call(g => g.select('.domain').remove());
+    tiltLabels(wbXAxis);
     wbXAxis.selectAll('text').attr('font-weight', a => state.focusType === a ? 800 : 400).attr('fill', a => state.focusType === a ? '#17243a' : '#66788c');
 
     // 每欄一個透明的點擊區（比方塊大，好點）
     wbHit.selectAll('rect').data(d3.range(18), a => a).join('rect').attr('fill', a => state.focusType === a ? '#f1eefc' : 'transparent')
-      .attr('y', wb.top).attr('height', wb.H - wb.bottom - wb.top + 22).attr('width', x.step()).style('cursor', 'pointer')
+      .attr('y', wb.top).attr('height', wb.H - wb.bottom - wb.top + 52).attr('width', x.step()).style('cursor', 'pointer')
       .on('click', (e, a) => toggleType(a))
       .on('mousemove', (e, a) => {
         const t = an.perType[a];
@@ -431,7 +441,7 @@
   }));
 
   // ---------- View C 本系攻擊打點 ----------
-  const cv = {W: 600, H: 380, left: 30, right: 8, top: 18, bottom: 34};
+  const cv = {W: 600, H: 410, left: 30, right: 8, top: 18, bottom: 64};
   const cvSvg = d3.select('#coverage').append('svg').attr('viewBox', `0 0 ${cv.W} ${cv.H}`).attr('role', 'img').attr('aria-label', '本系攻擊打點');
   const cvX = d3.scaleBand().domain(d3.range(18)).range([cv.left, cv.W - cv.right]).padding(0.18);
   const cvY = d3.scaleLinear().domain([0, MAX]).range([cv.H - cv.bottom, cv.top]);
@@ -449,10 +459,11 @@
   function renderCoverage(an) {
     const unit = cvY(0) - cvY(1);
     cvXAxis.call(d3.axisBottom(cvX).tickSize(0).tickFormat(a => typeName(a))).call(g => g.select('.domain').remove());
+    tiltLabels(cvXAxis);
     cvXAxis.selectAll('text').attr('font-weight', a => state.focusType === a ? 800 : 400).attr('fill', a => state.focusType === a ? '#17243a' : '#66788c');
 
     cvHit.selectAll('rect').data(d3.range(18)).join('rect').attr('x', a => cvX(a) - (cvX.step() - cvX.bandwidth()) / 2)
-      .attr('y', cv.top).attr('width', cvX.step()).attr('height', cv.H - cv.bottom - cv.top + 22)
+      .attr('y', cv.top).attr('width', cvX.step()).attr('height', cv.H - cv.bottom - cv.top + 52)
       .attr('fill', a => state.focusType === a ? '#f1eefc' : 'transparent').style('cursor', 'pointer')
       .on('click', (e, a) => toggleType(a))
       .on('mousemove', (e, a) => {
@@ -601,6 +612,8 @@
     const team = (e.detail.team || []).filter(id => byId.has(id)).slice(0, MAX);
     if (team.join(',') !== state.team.join(',')) { state.team = team; update(); }
   });
+
+  document.addEventListener('visualdex:language', () => update({skipWhatif: true}));
 
   // ---------- 啟動 ----------
   state.team = loadTeam();
